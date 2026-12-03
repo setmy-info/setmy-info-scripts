@@ -1,3 +1,9 @@
+* 2026-12-04 Imre Tabur <imre.tabur@mail.ee>
+- New torbrowser package, Tor Browser 16.0.3 from dist.torproject.org, the linux-x86_64 tar.xz, unpacked into /opt/tor-browser. The directory is then given to the installing user, because Tor Browser keeps its profile inside its own directory and updates itself there, which it cannot do in a root owned directory. Installing again removes /opt/tor-browser first, profile included, as firefox and librewolf replace theirs. The reference comment is the URL it builds, which answers 200.
+- New TorBrowser.desktop beside the other desktop entries, starting /opt/tor-browser/Browser/start-tor-browser --detach.
+- New versions spider rule torbrowser reads the release directories of https://dist.torproject.org/torbrowser/, takes only the numeric ones so an alpha such as 17.0a1 is never reported, picks the newest with sortByVersionAndLast and prints its linux-x86_64 tar.xz URL.
+- smi-download-package(1), smi-install-package(1) and smi-versions-spider(1) list torbrowser.
+
 * 2026-11-27 Imre Tabur <imre.tabur@mail.ee>
 - smi-project-cleanup runs a third stage, post, the function doPost of .smi-project-cleanup, after cleanup and rename, for example to remove the .smi-project-cleanup files themselves. Without a .smi-project-cleanup file it says that there is nothing to clean up and exits with status 0, so a project that needs no cleanup, such as a configuration project, needs no file.
 - project.sh has projectRemoveMavenModulesExcept DIRECTORY KEEP..., which removes every module of DIRECTORY/pom.xml that is not one to keep, its <module> line and its folder. smi-project-cleanup(1) describes it.

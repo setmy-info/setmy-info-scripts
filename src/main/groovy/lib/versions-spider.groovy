@@ -1866,6 +1866,27 @@ class SqliteJdbcDriverExecute extends DriverExecuteBase implements DriverExecute
     }
 }
 
+class TorBrowserDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://dist.torproject.org/torbrowser/16.0.3/tor-browser-linux-x86_64-16.0.3.tar.xz
+        def versions = (new URL(getUrl()).text =~ /href="([0-9]+(?:\.[0-9]+)+)\/"/).collect { it[1] }.unique()
+        if (!versions) throw new RuntimeException("No Tor Browser release found at ${getUrl()}")
+        def version = sortByVersionAndLast(versions)
+        println "${getUrl()}${version}/tor-browser-linux-x86_64-${version}.tar.xz"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://dist.torproject.org/torbrowser/"
+    }
+
+    @Override
+    String getName() {
+        return "torbrowser"
+    }
+}
+
 class NinjaDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2172,6 +2193,7 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new PgjdbcDriverExecute(), rulesRegister)
     fillWithRules(new DerbyDriverExecute(), rulesRegister)
     fillWithRules(new SqliteJdbcDriverExecute(), rulesRegister)
+    fillWithRules(new TorBrowserDriverExecute(), rulesRegister)
     fillWithRules(new LFEDriverExecute(), rulesRegister)
     fillWithRules(new ZookeeperDriverExecute(), rulesRegister)
     fillWithRules(new TelegramDriverExecute(), rulesRegister)

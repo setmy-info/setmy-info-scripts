@@ -1,0 +1,17 @@
+TORBROWSER_NAME=tor-browser
+TORBROWSER_VERSION=16.0.3
+TORBROWSER_TAR_XZ_FILE_NAME=${TORBROWSER_NAME}-linux-x86_64-${TORBROWSER_VERSION}.tar.xz
+TORBROWSER_FILE_URL=https://dist.torproject.org/torbrowser/${TORBROWSER_VERSION}/${TORBROWSER_TAR_XZ_FILE_NAME}
+
+# https://dist.torproject.org/torbrowser/16.0.3/tor-browser-linux-x86_64-16.0.3.tar.xz
+# https://www.torproject.org/download/
+
+torbrowser_download_func() {
+    smi-download ${TORBROWSER_FILE_URL} ${HOME_PACKAGES_DIR}/${TORBROWSER_TAR_XZ_FILE_NAME}
+}
+
+torbrowser_install_func() {
+    sudo rm -Rf /opt/${TORBROWSER_NAME}
+    sudo tar --overwrite -xvJf ${HOME_PACKAGES_DIR}/${TORBROWSER_TAR_XZ_FILE_NAME} -C /opt
+    sudo chown -R "$(id -un):$(id -gn)" /opt/${TORBROWSER_NAME}
+}

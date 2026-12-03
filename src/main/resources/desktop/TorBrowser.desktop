@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Tor Browser
+Comment=
+Exec=/opt/tor-browser/Browser/start-tor-browser --detach
+Icon=/opt/tor-browser/Browser/browser/chrome/icons/default/default128.png
+Path=
+Terminal=false
+StartupNotify=false

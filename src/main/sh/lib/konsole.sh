@@ -67,7 +67,7 @@ tryToOpenXterm() {
 executeTerminal() {
     if [ -n "${DISPLAY}" ] || [ -n "${WAYLAND_DISPLAY}" ]
     then
-        loadProfiles ${*}
+        loadProfiles aliases ${*}
         findTerminal
     else
         term-activate ${*}

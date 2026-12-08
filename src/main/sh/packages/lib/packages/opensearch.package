@@ -1,12 +1,12 @@
 OPENSEARCH_NAME=opensearch
-OPENSEARCH_VERSION=3.10.0
+OPENSEARCH_VERSION=3.10.1
 OPENSEARCH_REPO_ID=opensearch-3.x
 OPENSEARCH_REPO_FILE_NAME=${OPENSEARCH_REPO_ID}.repo
 OPENSEARCH_GPG_KEY_URL=https://artifacts.opensearch.org/publickeys/opensearch-release.pgp
 
 # https://opensearch.org/downloads/
 # https://artifacts.opensearch.org/releases/bundle/opensearch/3.x/opensearch-3.x.repo
-# https://artifacts.opensearch.org/releases/bundle/opensearch/3.10.0/opensearch-3.10.0-linux-x64.rpm
+# https://artifacts.opensearch.org/releases/bundle/opensearch/3.10.1/opensearch-3.10.1-linux-x64.rpm
 # From the OpenSearch yum repository, 3.x line. The version is pinned: a newer one is installed only when
 # OPENSEARCH_VERSION changes. The RPM has its own JDK and brings the opensearch systemd service.
 # The demo security configuration needs an initial admin password at the install:

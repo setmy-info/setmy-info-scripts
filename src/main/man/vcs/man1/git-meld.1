@@ -1,0 +1,29 @@
+.TH git-meld "1" "December 2026" "SMI Toolset" "SMI Git Command"
+.SH NAME
+git-meld \- interactive rebase of the latest commits of the current branch
+.SH SYNOPSIS
+.B git meld
+.I COUNT
+.SH DESCRIPTION
+.PP
+The \fBgit meld\fR command runs \fBgit rebase -i HEAD~\fR\fICOUNT\fR, printed as \fBExecuting: git ...\fR
+before it runs, to meld the latest \fICOUNT\fR commits into one, or to pick, reword, edit, squash, fixup
+or drop them in the todo list that opens in the editor.
+.PP
+\fICOUNT\fR is required and has to be a number. Otherwise nothing is run and the exit status is 1.
+.PP
+Git runs it as a subcommand because the executable \fBgit-meld\fR is in the \fBPATH\fR.
+.SH EXAMPLES
+.PP
+.B git meld 3
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR git-rebase (1),
+.BR git-save (1),
+.BR git-sync (1)

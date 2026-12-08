@@ -9,18 +9,6 @@ term-activate \- Activate SMI profiles in a new shell
 .B term-activate
 is a utility script that loads one or more SMI profiles and then starts a new POSIX-compliant shell (\fB/bin/sh --posix\fR).
 It updates the prompt to indicate that the term environment is active (\fB(term) user@host$ \fR).
-.PP
-The \fBaliases\fR profile is always loaded first, whatever profiles are named, and is set as
-\fBENV\fR, so the new interactive shell defines its aliases too: aliases are not inherited from
-the shell that loaded the profiles, as variables are. A \fB~/.term/aliases.profile\fR replaces the
-system one.
-.SH PROFILES
-Profiles are searched for in \fB~/.term/\fR and then in the system profiles directory. They are
-shell scripts with a \fB.profile\fR suffix.
-.TP
-.B aliases
-The shell aliases of the toolset, for a short form of a command instead of a new command, for
-example \fBgf\fR for \fBgit flow\fR.
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -e
+
+. "$(smi-include commons.sh)"
+
+case "${1}" in
+    ''|*[!0-9]*)
+        echo "Usage: git meld COUNT" >&2
+        exit 1
+        ;;
+esac
+
+execute git rebase -i "HEAD~${1}"

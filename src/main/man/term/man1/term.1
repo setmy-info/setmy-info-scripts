@@ -14,8 +14,6 @@ If a \fBDISPLAY\fR is available, it loads the specified \fIPROFILE_NAME\fR(s) an
 If no \fBDISPLAY\fR is present, it falls back to \fBterm-activate\fR(1) to start a POSIX shell with the loaded profiles.
 .SH PROFILES
 Profiles are searched for in \fB~/.term/\fR and then in the system profiles directory. They are shell scripts with a \fB.profile\fR suffix.
-The \fBaliases\fR profile, which holds the shell aliases of the toolset such as \fBgf\fR for
-\fBgit flow\fR, is always loaded first, whatever profiles are named.
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

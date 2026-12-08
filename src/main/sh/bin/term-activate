@@ -3,18 +3,11 @@
 # Copyright (C) 2023 etc Imre Tabur <imre.tabur@mail.ee>
 
 export PS1="(term) \u@\H$ "
-COMMAND_NAME=${COMMAND_NAME:-term}
 SYSTEM_PROFILES_DIR=$(smi-lib-location)/profiles
 
 . $(smi-include profiles.sh)
 
-loadProfiles aliases ${*}
-
-if [ -f "${HOME}/.${COMMAND_NAME}/aliases.${PROFILE_SUFFIX}" ]; then
-    export ENV="${HOME}/.${COMMAND_NAME}/aliases.${PROFILE_SUFFIX}"
-else
-    export ENV="${SYSTEM_PROFILES_DIR}/aliases.${PROFILE_SUFFIX}"
-fi
+loadProfiles ${*}
 
 /bin/sh --posix
 

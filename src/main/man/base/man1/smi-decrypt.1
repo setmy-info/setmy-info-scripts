@@ -1,4 +1,4 @@
-.TH smi-decrypt "1" "June 2026" "SMI Toolset" "SMI Encryption Command"
+.TH smi-decrypt "1" "December 2026" "SMI Toolset" "SMI Encryption Command"
 .SH NAME
 smi-decrypt \- Decrypt and verify a file encrypted with smi-encrypt
 .SH SYNOPSIS
@@ -23,6 +23,10 @@ If the tag does not match, decryption is aborted and exit code
 .B 3
 is returned.
 This detects both accidental corruption and intentional tampering.
+.PP
+The decrypted file gets the permission mode (rwx bits) of \fIENCRYPTED_FILE\fR, which
+\fBsmi-encrypt\fR(1) took from the original file, also when it is written to \fIOUTPUT\fR. The owner
+is not kept: the file belongs to the user who runs the command.
 .PP
 Key derivation uses PBKDF2 with HMAC-SHA-256 and 600\,000 iterations with the salt stored
 in the encrypted file header, matching the parameters used by

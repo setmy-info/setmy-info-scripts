@@ -1,17 +1,18 @@
-.TH smi-person-location "1" "October 2025" "SMI Toolset 0.100.0" "SMI Gintra Command"
+.TH smi-person-location "1" "December 2026" "SMI Toolset" "SMI Gintra Command"
 .SH NAME
 smi-person-location \- Print the SMI person directory path
 .SH SYNOPSIS
 .B smi-person-location
-.I FIRST_NAME
-.I LAST_NAME
+.I NAME...
 .SH DESCRIPTION
 .PP
 .B smi-person-location
-prints the path to a specific person's directory. It calculates a hash based on the \fIFIRST_NAME\fR and \fILAST_NAME\fR (using \fBsmi-person-name-hash\fR) and constructs the path within the persons location.
+prints the path to a specific person's directory. It calculates a hash based on the names, as many as given, (using \fBsmi-person-name-hash\fR(1), whose salt can be set by \fBSMI_PERSON_HASHING_SALT\fR or the pepper file) and constructs the path within the persons location. Without a name it prints the usage and the exit status is 1. The same person has to be given always the same way, the same names in the same order and written the same, as \fBsmi-person-name-hash\fR(1) describes.
 .SH EXAMPLES
 .PP
 smi-person-location John Doe
+.PP
+smi-person-location Mari Liis Tamm
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

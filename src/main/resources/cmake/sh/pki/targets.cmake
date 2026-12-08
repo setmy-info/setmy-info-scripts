@@ -1,6 +1,9 @@
 # PLACEHOLDER-BEGIN #
 MESSAGE("-- pki targets.cmake")
 
+ADD_CUSTOM_TARGET(buildPKIBin       cp ${MAIN_SH_SOURCES_PATH}/pki/bin/* ${BINARY_OUTPUT_PATH})
+ADD_CUSTOM_TARGET(buildPKIElixirLib cp ${MAIN_ELIXIR_SOURCES_PATH}/pki/lib/smi-pki-key-file.exs ${LIBRARY_ELIXIR_OUTPUT_PATH})
+
 ADD_CUSTOM_TARGET(buildPKIMan cp ${PKI_MAN_SOURCES_PATH}/man1/*.1 ${MAN_OUTPUT_PATH}/man1 && gzip -f ${MAN_OUTPUT_PATH}/man1/*.1)
 
 # PLACEHOLDER-END #

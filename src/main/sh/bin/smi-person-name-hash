@@ -2,15 +2,14 @@
 
 # Copyright (C) 2023 Imre Tabur <imre.tabur@mail.ee>
 
-PERON_NAME_SALT="550e8400-e29b-41d4-a716-446655440000"
-USER_HASH_LENGTH=26
-FIRST_NAME=$1
-LAST_NAME=$2
+[ ${#} -gt 0 ] || { echo "Usage: smi-person-name-hash NAME..." >&2; exit 1; }
 
-NAME_COMBINED="${FIRST_NAME} ${LAST_NAME} ${PERON_NAME_SALT}"
-FULL_HASH=$(echo -n "${NAME_COMBINED}" | sha512sum | cut -d ' ' -f 1)
-USER_HASH_PART=$(echo -n "${FULL_HASH}" | cut -c 1-"${USER_HASH_LENGTH}")
-USER_HASH="person_hash_${USER_HASH_PART}"
-echo "$USER_HASH"
+PEPPER_FILE=$(smi-organization-dir-location ee has development/configurations/pbkdf/system_pepper.bin)
 
-exit ${?}
+if [ -z "${SMI_PERSON_HASHING_SALT}" ] && [ -f "${PEPPER_FILE}" ]; then
+    SMI_PERSON_HASHING_SALT=$(smi-hex "${PEPPER_FILE}")
+fi
+
+SALT=${SMI_PERSON_HASHING_SALT:-550e8400-e29b-41d4-a716-446655440000}
+FULL_HASH=$(printf '%s' "${*} ${SALT}" | sha512sum | cut -d ' ' -f 1)
+echo "person_hash_$(printf '%s' "${FULL_HASH}" | cut -c 1-26)"

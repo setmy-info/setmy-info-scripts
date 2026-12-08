@@ -3,6 +3,10 @@ ENCRYPTED_FILE_SUFFIX=enc
 # 600 000 iterations meets NIST SP 800-132 / OWASP 2023 minimum for PBKDF2-SHA-256
 ENCRYPTION_ITERATIONS=600000
 
+copyFileMode() {
+    chmod "$(stat -c '%a' "${1}" 2>/dev/null || stat -f '%Lp' "${1}")" "${2}"
+}
+
 encryptFile() {
     FILE_NAME="${1}"
     if [ ! -f "${FILE_NAME}" ]; then
@@ -51,6 +55,8 @@ encryptFile() {
         exit 2
     fi
 
+    copyFileMode "${FILE_NAME}" "${ENCRYPTED_FILE}"
+    copyFileMode "${FILE_NAME}" "${HMAC_FILE}"
     rm "${FILE_NAME}"
 }
 
@@ -116,5 +122,9 @@ decryptFile() {
             rm -f "${DECRYPTED_FILE}"
         fi
         exit 2
+    fi
+
+    if [ "${DECRYPTED_FILE}" != "-" ]; then
+        copyFileMode "${ENCRYPTED_FILE}" "${DECRYPTED_FILE}"
     fi
 }

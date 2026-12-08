@@ -1,4 +1,6 @@
 # PLACEHOLDER-BEGIN #
 MESSAGE("-- pki lib.cmake")
 
+INSTALL(FILES "${LIBRARY_ELIXIR_OUTPUT_PATH}/smi-pki-key-file.exs" DESTINATION lib/elixir)
+
 # PLACEHOLDER-END #

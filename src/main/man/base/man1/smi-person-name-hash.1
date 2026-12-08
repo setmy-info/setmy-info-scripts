@@ -1,17 +1,48 @@
-.TH smi-person-name-hash "1" "October 2025" "SMI Toolset 0.100.0" "SMI Gintra Command"
+.TH smi-person-name-hash "1" "December 2026" "SMI Toolset" "SMI Gintra Command"
 .SH NAME
 smi-person-name-hash \- Generate a hash for a person's name
 .SH SYNOPSIS
 .B smi-person-name-hash
-.I FIRST_NAME
-.I LAST_NAME
+.I NAME...
 .SH DESCRIPTION
 .PP
 .B smi-person-name-hash
-generates a unique, deterministic hash for a person's name using the provided \fIFIRST_NAME\fR and \fILAST_NAME\fR, combined with a internal salt. The hash is derived from SHA-512 and truncated to a specific length, prefixed with \fBperson_hash_\fR.
+prints a deterministic hash of the names of a person, as many as given: the first 26 lower case hex
+characters of the SHA-512 of \fB"NAME... SALT"\fR, the names and the salt joined by one space,
+prefixed with \fBperson_hash_\fR. Without a name it prints the usage and the exit status is 1.
+.PP
+The same person has to be given always the same way: the same names, in the same order, written the
+same, upper and lower case included, as any difference gives another hash. Names given as separate
+words or in quotes are the same, \fBMari Liis Tamm\fR and \fB"Mari Liis" Tamm\fR, as long as one
+space separates them.
+.PP
+The salt is taken from the first of these that exists:
+.TP
+.B SMI_PERSON_HASHING_SALT
+The environment variable, used as it is.
+.TP
+.B system_pepper.bin
+The pepper file
+\fB/var/opt/setmy.info/gintra/organizations/ee/has/development/configurations/pbkdf/system_pepper.bin\fR,
+as created by \fBsmi-pki-generate-pepper\fR(1), turned into lower case hex by \fBsmi-hex\fR(1).
+.TP
+.B 550e8400-e29b-41d4-a716-446655440000
+The built in default, which gives the same hashes as before the salt could be set.
+.PP
+Another salt gives other hashes, so every person directory of \fBsmi-person-location\fR(1) gets another
+name. The default salt is public; only a secret salt keeps the names from being found by hashing a list
+of names.
+.SH ENVIRONMENT
+.TP
+.B SMI_PERSON_HASHING_SALT
+The salt, before the pepper file and the default.
 .SH EXAMPLES
 .PP
 smi-person-name-hash John Doe
+.PP
+smi-person-name-hash Mari Liis Tamm
+.PP
+SMI_PERSON_HASHING_SALT=$(smi-hex system_pepper.bin) smi-person-name-hash John Doe
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.
@@ -20,5 +51,6 @@ Command written by Imre Tabur.
 Report smi-person-name-hash bugs to \fIinfo@setmy.info\fR
 .SH "SEE ALSO"
 .PP
-.BR smi-person-location (1)
-
+.BR smi-person-location (1),
+.BR smi-hex (1),
+.BR smi-pki-generate-pepper (1)

@@ -73,6 +73,7 @@ INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-home-location"          DESTINATION
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-home-packages-location" DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-person-name-hash"       DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-person-location"        DESTINATION bin)
+INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-hex"                    DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-organization-location"  DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-organization-dir-location"  DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-applications-location"      DESTINATION bin)

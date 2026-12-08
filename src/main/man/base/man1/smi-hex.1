@@ -1,0 +1,28 @@
+.TH smi-hex "1" "December 2026" "SMI Toolset" "SMI Command"
+.SH NAME
+smi-hex \- print a file as lower case hex
+.SH SYNOPSIS
+.B smi-hex
+.I FILE
+.SH DESCRIPTION
+.PP
+.B smi-hex
+prints the bytes of \fIFILE\fR as lower case hex on one line, two characters a byte, without spaces,
+for example a binary key or pepper file as a text value for a variable. It uses the POSIX \fBod\fR, so
+\fBxxd\fR is not needed; the output is the same as of \fBxxd -p -c 1000000\fR.
+.PP
+When \fIFILE\fR is not a file, it prints the usage and the exit status is 1.
+.SH EXAMPLES
+.PP
+smi-hex system_pepper.bin
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-hex bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR od (1),
+.BR smi-person-name-hash (1),
+.BR smi-pki-generate-pepper (1)

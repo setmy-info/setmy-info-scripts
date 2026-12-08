@@ -1,4 +1,4 @@
-.TH smi-encrypt "1" "June 2026" "SMI Toolset" "SMI Encryption Command"
+.TH smi-encrypt "1" "December 2026" "SMI Toolset" "SMI Encryption Command"
 .SH NAME
 smi-encrypt \- Encrypt a file using AES-256-CBC with HMAC-SHA-512 integrity protection
 .SH SYNOPSIS
@@ -16,6 +16,8 @@ The encrypted output is written to
 An HMAC-SHA-512 integrity tag is written to
 .IR FILE .enc.hmac .
 Upon successful encryption the original file is removed.
+Both files get the permission mode (rwx bits) of the original file, which \fBsmi-decrypt\fR(1) gives
+back to the decrypted file. The owner is not kept: the files belong to the user who runs the command.
 .PP
 Key derivation uses PBKDF2 with HMAC-SHA-256 and 600\,000 iterations (NIST SP\ 800-132 / OWASP\ 2023
 recommended minimum), with a random salt stored in the encrypted file header.

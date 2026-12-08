@@ -170,8 +170,10 @@ check_command_output "smi-services-location" "" "/opt/setmy.info/etc/localhost/s
 # Scripts with parameters
 check_command_output "smi-organization-location" "EE example" "/var/opt/setmy.info/gintra/organizations/EE/example" || FAILED=1
 check_command_output "smi-organization-dir-location" "EE example test" "/var/opt/setmy.info/gintra/organizations/EE/example/test" || FAILED=1
+export SMI_PERSON_HASHING_SALT="550e8400-e29b-41d4-a716-446655440000"
 check_command_output "smi-person-name-hash" "Imre Tabur" "person_hash_d0388bf1dfab9a7857a2130722" || FAILED=1
 check_command_output "smi-person-location" "Imre Tabur" "/var/opt/setmy.info/gintra/persons/person_hash_d0388bf1dfab9a7857a2130722" || FAILED=1
+unset SMI_PERSON_HASHING_SALT
 
 # Test hgrep (mocking .bash_history)
 echo "test_history_line" > "$HOME/.bash_history"

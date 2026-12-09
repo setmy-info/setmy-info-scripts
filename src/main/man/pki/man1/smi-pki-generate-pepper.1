@@ -11,13 +11,19 @@ Generates 32 cryptographically secure random bytes as the system pepper and save
 \fIFILE\fR, with mode 0600. \fBbinary\fR (the default) writes the raw bytes, \fBhex\fR writes them as
 64 lower-case hex characters without a trailing newline.
 .PP
-An existing \fIFILE\fR is never overwritten and the directory must exist: replacing the system pepper makes
-everything derived from or encrypted under the old one unreadable. On success the file name is printed.
+An existing \fIFILE\fR is never overwritten and the directory must exist: replacing the system pepper makes everything derived from or encrypted under the old one unreadable.
+On success only the file name is printed: the output of the first run's download and build is shown,
+on standard error, only if that fails.
 .PP
 It runs the Elixir script \fBsmi-pki-key-file.exs\fR, which calls \fBgenerate_pepper_file\fR of the setmy.info
-Elixir cryptography library (Hex package \fBsetmy_info_cryptography\fR, version 1.1 or newer). The first
+Elixir cryptography library (Hex packages \fBsetmy_info_cryptography\fR and \fBsetmy_info_commons\fR). The first
 run downloads and compiles the library and its dependencies with \fBMix.install\fR, so it needs network
 access, and a C compiler and \fBmake\fR for the Argon2 NIF.
+.SH ENVIRONMENT
+.TP
+.B SMI_ELIXIR_SOURCE
+Local development: the directory of a setmy.info-elixir checkout. Its \fBapps/cryptography\fR and
+\fBapps/commons\fR are used instead of the Hex packages, so nothing has to be published first.
 .SH EXAMPLES
 .PP
 .B smi-pki-generate-pepper /secure/pepper.bin
@@ -30,8 +36,7 @@ access, and a C compiler and \fBmake\fR for the Argon2 NIF.
 .I $(smi-lib-location)/elixir/smi-pki-key-file.exs
 The Elixir script executed by this command.
 .SH SEE ALSO
-.BR smi-pki-generate-master-key (1),
-.BR smi-pki-generate-private-key (1),
+.BR smi-pki-generate-key (1),
 .BR smi-pki-generate-salt (1),
 .BR elixir (1)
 .SH AUTHOR

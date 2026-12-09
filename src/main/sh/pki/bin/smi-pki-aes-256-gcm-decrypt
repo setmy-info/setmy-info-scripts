@@ -4,4 +4,4 @@
 
 . $(smi-include elixir.sh)
 
-exec elixir "${SMI_ELIXIR_LIB_DIR}/smi-pki-key-file.exs" master-key "$@"
+exec elixir "${SMI_ELIXIR_LIB_DIR}/smi-pki-key-file.exs" aes-256-gcm-decrypt "$@"

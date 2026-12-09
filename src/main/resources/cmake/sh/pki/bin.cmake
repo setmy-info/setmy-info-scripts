@@ -2,7 +2,11 @@
 MESSAGE("-- pki bin.cmake")
 
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-generate-pepper"     DESTINATION bin)
-INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-generate-master-key" DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-generate-key"        DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-generate-salt"       DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-password-hmac"       DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-argon2id"            DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-aes-256-gcm-encrypt" DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-aes-256-gcm-decrypt" DESTINATION bin)
 
 # PLACEHOLDER-END #

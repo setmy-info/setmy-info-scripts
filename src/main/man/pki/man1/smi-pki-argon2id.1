@@ -1,0 +1,41 @@
+.TH smi-pki-argon2id "1" "December 2026" "SMI Toolset" "SMI PKI Command"
+.SH NAME
+smi-pki-argon2id \- Derive a 32 byte key with Argon2id from a secret and a salt, into a file
+.SH SYNOPSIS
+.B smi-pki-argon2id
+.I SECRET_FILE SALT_FILE FILE
+.SH DESCRIPTION
+.PP
+Derives 32 bytes with Argon2id from the secret read from the binary file \fISECRET_FILE\fR (not empty) and
+the salt read from the binary file \fISALT_FILE\fR (at least 16 bytes), with RFC 9106's second recommended
+parameters: 64 MiB of memory, 3 passes, 4 lanes. The raw bytes are saved into the new file \fIFILE\fR, with
+mode 0600. With the output of \fBsmi-pki-password-hmac\fR(1) as the secret and the user's salt, the result is
+the user's key-encryption key (USER_KEK).
+.PP
+An existing \fIFILE\fR is never overwritten and the directory must exist. On success only the file name is
+printed: the output of the first run's download and build is shown, on standard error, only if that fails.
+.PP
+It runs the Elixir script \fBsmi-pki-key-file.exs\fR, which calls \fBargon2id_kdf\fR and \fBcreate_file\fR
+of the setmy.info Elixir libraries (Hex packages \fBsetmy_info_cryptography\fR and \fBsetmy_info_commons\fR). The first run downloads and compiles the library and its dependencies with \fBMix.install\fR, so it
+needs network access, and a C compiler and \fBmake\fR for the Argon2 NIF.
+.SH ENVIRONMENT
+.TP
+.B SMI_ELIXIR_SOURCE
+Local development: the directory of a setmy.info-elixir checkout. Its \fBapps/cryptography\fR and
+\fBapps/commons\fR are used instead of the Hex packages, so nothing has to be published first.
+.SH EXAMPLES
+.PP
+.B smi-pki-argon2id hmac.bin salt.bin user-kek.bin
+.SH EXIT STATUS
+0 when the file was written; non-zero otherwise (unreadable or empty secret, unreadable or short salt,
+existing file, missing directory).
+.SH FILES
+.TP
+.I $(smi-lib-location)/elixir/smi-pki-key-file.exs
+The Elixir script executed by this command.
+.SH SEE ALSO
+.BR smi-pki-password-hmac (1),
+.BR smi-pki-generate-salt (1),
+.BR elixir (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

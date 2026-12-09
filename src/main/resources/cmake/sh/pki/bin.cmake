@@ -8,5 +8,8 @@ INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-password-hmac"       DESTINATION
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-argon2id"            DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-aes-256-gcm-encrypt" DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-aes-256-gcm-decrypt" DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-data-encrypt"        DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-data-decrypt"        DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-data-encrypt-dir"    DESTINATION bin)
 
 # PLACEHOLDER-END #

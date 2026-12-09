@@ -1,0 +1,53 @@
+.TH smi-pki-data-encrypt-dir "1" "December 2026" "SMI Toolset" "SMI PKI Command"
+.SH NAME
+smi-pki-data-encrypt-dir \- Encrypt every file of a directory tree into another directory with the active DEK
+.SH SYNOPSIS
+.B smi-pki-data-encrypt-dir
+.I MASTER_KEY_FILE WRAPPED_DEK_SYS_FILE INPUT_DIR OUTPUT_DIR
+.SH DESCRIPTION
+.PP
+Checks that \fIINPUT_DIR\fR is a directory and stops with an error if it is not. Then unwraps the active DEK
+once: decrypts the envelope \fIWRAPPED_DEK_SYS_FILE\fR with AES-256-GCM under the 32 byte system master key
+read from the binary file \fIMASTER_KEY_FILE\fR, with AAD \fBdek_sys_v1\fR.
+.PP
+Every regular file under \fIINPUT_DIR\fR, at any depth, is encrypted with AES-256-GCM under that DEK, with AAD
+\fBdata_v1\fR and a fresh random 96-bit nonce per file. The result goes to the same relative place under
+\fIOUTPUT_DIR\fR with \fB.enc\fR appended, so \fIINPUT_DIR\fR\fB/a/file.name.txt\fR becomes
+\fIOUTPUT_DIR\fR\fB/a/file.name.txt.enc\fR. Missing directories are created. Each envelope has the same
+format as one from \fBsmi-pki-data-encrypt\fR, mode 0600, and each can be decrypted with
+\fBsmi-pki-data-decrypt\fR.
+.PP
+The input files are kept. Symbolic links and special files are skipped. \fIOUTPUT_DIR\fR must not be
+\fIINPUT_DIR\fR or inside it. The DEK is held in memory only, it is never written to a file.
+.PP
+An existing output file is never overwritten: the run stops at the first such file, or at the first error.
+The files written before that stay. The name of every written file is printed: the output of the first run's
+download and build is shown, on standard error, only if that fails.
+.PP
+It runs the Elixir script \fBsmi-pki-key-file.exs\fR, which calls \fBaes_256_gcm_decrypt\fR,
+\fBaes_256_gcm_encrypt\fR and \fBcreate_file\fR of the setmy.info Elixir libraries (Hex packages
+\fBsetmy_info_cryptography\fR and \fBsetmy_info_commons\fR). The first run downloads and compiles the library
+and its dependencies with \fBMix.install\fR, so it needs network access, and a C compiler and \fBmake\fR for
+the Argon2 NIF.
+.SH ENVIRONMENT
+.TP
+.B SMI_ELIXIR_SOURCE
+Local development: the directory of a setmy.info-elixir checkout. Its \fBapps/cryptography\fR and
+\fBapps/commons\fR are used instead of the Hex packages, so nothing has to be published first.
+.SH EXAMPLES
+.PP
+.B smi-pki-data-encrypt-dir system_master_key.bin wrapped_dek_sys.bin documents documents-encrypted
+.SH EXIT STATUS
+0 when every file was written; non-zero otherwise (\fIINPUT_DIR\fR not a directory, \fIOUTPUT_DIR\fR inside
+it, unreadable files, a key that is not 32 bytes, a wrong master key or a damaged wrapped DEK, an existing
+output file).
+.SH FILES
+.TP
+.I $(smi-lib-location)/elixir/smi-pki-key-file.exs
+The Elixir script executed by this command.
+.SH SEE ALSO
+.BR smi-pki-data-encrypt (1),
+.BR smi-pki-data-decrypt (1),
+.BR elixir (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

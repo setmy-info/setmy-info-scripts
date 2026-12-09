@@ -1,0 +1,54 @@
+.TH smi-pki-data-encrypt "1" "December 2026" "SMI Toolset" "SMI PKI Command"
+.SH NAME
+smi-pki-data-encrypt \- Encrypt a data file with the DEK unwrapped by the system master key, then delete it
+.SH SYNOPSIS
+.B smi-pki-data-encrypt
+.I MASTER_KEY_FILE WRAPPED_DEK_SYS_FILE INPUT_FILE FILE
+.SH DESCRIPTION
+.PP
+Unwraps the active DEK: decrypts the envelope \fIWRAPPED_DEK_SYS_FILE\fR with AES-256-GCM under the 32 byte
+system master key read from the binary file \fIMASTER_KEY_FILE\fR, with AAD \fBdek_sys_v1\fR. Then encrypts the
+content of \fIINPUT_FILE\fR (any bytes) with AES-256-GCM under that DEK, with AAD \fBdata_v1\fR and a fresh
+random 96-bit nonce, and saves the envelope into the new file \fIFILE\fR, with mode 0600:
+.PP
+.RS
+version (1 byte) | nonce (12 bytes) | tag (16 bytes) | ciphertext
+.RE
+.PP
+When \fIFILE\fR is fully written, \fIINPUT_FILE\fR is deleted. On any failure \fIINPUT_FILE\fR is kept and no
+partial \fIFILE\fR is left. The DEK is held in memory only: it is never written to a file, so there is nothing
+to delete afterwards.
+.PP
+An existing \fIFILE\fR is never overwritten and the directory must exist. On success only the file name is
+printed: the output of the first run's download and build is shown, on standard error, only if that fails.
+.PP
+It runs the Elixir script \fBsmi-pki-key-file.exs\fR, which calls \fBaes_256_gcm_decrypt\fR,
+\fBaes_256_gcm_encrypt\fR and \fBcreate_file\fR of the setmy.info Elixir libraries (Hex packages
+\fBsetmy_info_cryptography\fR and \fBsetmy_info_commons\fR). The first run downloads and compiles the library
+and its dependencies with \fBMix.install\fR, so it needs network access, and a C compiler and \fBmake\fR for
+the Argon2 NIF.
+.SH ENVIRONMENT
+.TP
+.B SMI_ELIXIR_SOURCE
+Local development: the directory of a setmy.info-elixir checkout. Its \fBapps/cryptography\fR and
+\fBapps/commons\fR are used instead of the Hex packages, so nothing has to be published first.
+.SH EXAMPLES
+.PP
+.B echo 'Hello World!' > hello.txt
+.br
+.B smi-pki-data-encrypt system_master_key.bin wrapped_dek_sys.bin hello.txt hello.enc
+.SH EXIT STATUS
+0 when the file was written and the input deleted; non-zero otherwise (unreadable files, a key that is not
+32 bytes, a wrong master key or a damaged wrapped DEK, existing file, missing directory).
+.SH FILES
+.TP
+.I $(smi-lib-location)/elixir/smi-pki-key-file.exs
+The Elixir script executed by this command.
+.SH SEE ALSO
+.BR smi-pki-data-decrypt (1),
+.BR smi-pki-data-encrypt-dir (1),
+.BR smi-pki-aes-256-gcm-encrypt (1),
+.BR smi-pki-aes-256-gcm-decrypt (1),
+.BR elixir (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

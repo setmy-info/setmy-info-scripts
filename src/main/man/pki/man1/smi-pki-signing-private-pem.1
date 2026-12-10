@@ -1,0 +1,36 @@
+.TH smi-pki-signing-private-pem "1" "December 2026" "SMI Toolset" "SMI PKI Command"
+.SH NAME
+smi-pki-signing-private-pem \- Write a raw Ed25519 private key as PEM
+.SH SYNOPSIS
+.B smi-pki-signing-private-pem
+.I PRIVATE_FILE PEM_FILE
+.SH DESCRIPTION
+.PP
+Reads the raw 32 byte Ed25519 private key \fIPRIVATE_FILE\fR (written by \fBsmi-pki-generate-signing-keys\fR) and
+writes it into the new file \fIPEM_FILE\fR, mode 0600, as PEM PKCS #8 (RFC 8410), the form OpenSSL writes:
+.PP
+.nf
+-----BEGIN PRIVATE KEY-----
+MC4CAQAwBQYDK2VwBCIEI...
+-----END PRIVATE KEY-----
+.fi
+.PP
+It is the same secret in another form: keep the PEM file as protected as the binary one, and delete it when the
+other tool no longer needs it. \fBsmi-jwt-create\fR and the setmy.info services do not need it; OpenSSL, other JWT
+tools and the signing of test tokens on jwt.io do. The file name is printed. An existing \fIPEM_FILE\fR is never
+overwritten.
+.SH EXAMPLES
+.PP
+.B smi-pki-signing-private-pem jwt.priv.bin jwt.priv.pem
+.PP
+OpenSSL derives the public key from it, the same as \fBsmi-pki-signing-public-pem\fR writes:
+.PP
+.B openssl pkey -in jwt.priv.pem -pubout | diff - jwt.pub.pem
+.SH EXIT STATUS
+0 when the file was written; non-zero otherwise (not a 32 byte key, an existing file).
+.SH SEE ALSO
+.BR smi-pki-generate-signing-keys (1),
+.BR smi-pki-signing-public-pem (1),
+.BR smi-jwt-create (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

@@ -18,6 +18,8 @@
 #       New Ed25519 key pair, raw 32 bytes each: private 0600, public 0644. Prints both.
 #   smi-pki-key-file.exs signing-public-pem PUBLIC_FILE PEM_FILE
 #       The raw public key as PEM (SubjectPublicKeyInfo), for jwt.io, OpenSSL, YAML.
+#   smi-pki-key-file.exs signing-private-pem PRIVATE_FILE PEM_FILE
+#       The raw private key as PEM (PKCS #8), mode 0600, for OpenSSL and other JWT tools.
 #   smi-pki-key-file.exs jwt-create --key PRIVATE_FILE [--expires 1h] [--sub S] [--iss I] [--aud A]
 #                                   [--roles r1,r2] [--tenant T] [--tenant-claim tenantId] [--claims JSON]
 #       Prints an EdDSA JWT with iat, exp and a random jti, then the given claims; --claims
@@ -241,6 +243,11 @@ result =
       public_key = File.read!(public_file)
       byte_size(public_key) == 32 || raise "#{public_file} is not a raw 32 byte Ed25519 public key"
       Operations.create_file(pem_file, Signing.public_key_to_pem(public_key), mode: 0o644)
+
+    ["signing-private-pem", private_file, pem_file] ->
+      private_key = File.read!(private_file)
+      byte_size(private_key) == 32 || raise "#{private_file} is not a raw 32 byte Ed25519 private key"
+      Operations.create_file(pem_file, Signing.private_key_to_pem(private_key), mode: 0o600)
 
     ["jwt-create" | args] ->
       SmiJwt.create(args)

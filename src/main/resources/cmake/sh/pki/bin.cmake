@@ -13,6 +13,7 @@ INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-data-decrypt"        DESTINATION
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-data-encrypt-dir"    DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-generate-signing-keys" DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-signing-public-pem"  DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-pki-signing-private-pem" DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-jwt-create"              DESTINATION bin)
 
 # PLACEHOLDER-END #

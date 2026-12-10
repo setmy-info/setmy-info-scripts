@@ -14,6 +14,14 @@
 #       Every regular file INPUT_DIR/a/b.txt becomes OUTPUT_DIR/a/b.txt.enc, as data-encrypt does
 #       (one DEK unwrap, "data_v1"), the directory structure is created; the input files are kept.
 #       Prints every written file. OUTPUT_DIR must not be INPUT_DIR or inside it.
+#   smi-pki-key-file.exs signing-keys PRIVATE_FILE PUBLIC_FILE
+#       New Ed25519 key pair, raw 32 bytes each: private 0600, public 0644. Prints both.
+#   smi-pki-key-file.exs signing-public-pem PUBLIC_FILE PEM_FILE
+#       The raw public key as PEM (SubjectPublicKeyInfo), for jwt.io, OpenSSL, YAML.
+#   smi-pki-key-file.exs jwt-create --key PRIVATE_FILE [--expires 1h] [--sub S] [--iss I] [--aud A]
+#                                   [--roles r1,r2] [--tenant T] [--tenant-claim tenantId] [--claims JSON]
+#       Prints an EdDSA JWT with iat, exp and a random jti, then the given claims; --claims
+#       (a JSON object) is merged last, so it can add and replace any claim.
 # Stdout is only the file name: Mix.install's download and build output is collected
 # and shown, on stderr, only when the install fails.
 # Local development: SMI_ELIXIR_SOURCE=/path/to/setmy.info-elixir uses that checkout's
@@ -26,8 +34,8 @@ try do
   case System.get_env("SMI_ELIXIR_SOURCE") do
     nil ->
       Mix.install([
-        {:cryptography, "~> 1.4", hex: :setmy_info_cryptography},
-        {:commons, "~> 1.4", hex: :setmy_info_commons}
+        {:cryptography, "~> 1.6", hex: :setmy_info_cryptography},
+        {:commons, "~> 1.6", hex: :setmy_info_commons}
       ])
 
     source ->
@@ -47,6 +55,7 @@ end
 
 alias SetmyInfo.Commons.File.Operations
 alias SetmyInfo.Cryptography
+alias SetmyInfo.Cryptography.Signing
 
 save = fn key, file -> Operations.create_file(file, key, mode: 0o600) end
 
@@ -83,6 +92,61 @@ defmodule SmiPkiDirectory do
   end
 
   def inside?(path, root), do: path == root or String.starts_with?(path, root <> "/")
+end
+
+defmodule SmiJwt do
+  @options [
+    key: :string,
+    expires: :string,
+    sub: :string,
+    iss: :string,
+    aud: :string,
+    roles: :string,
+    tenant: :string,
+    tenant_claim: :string,
+    claims: :string
+  ]
+
+  def create(args) do
+    {opts, []} = OptionParser.parse!(args, strict: @options)
+    key = opts[:key] || raise "--key PRIVATE_FILE is required"
+    private_key = File.read!(key)
+    byte_size(private_key) == 32 || raise "#{key} is not a raw 32 byte Ed25519 private key"
+
+    {:ok, seconds} =
+      with :error <- Signing.duration_seconds(Keyword.get(opts, :expires, "1h")),
+           do: raise("--expires must be a number with s, m, h, d, w or y, as 3600, 15m, 100y")
+
+    now = System.os_time(:second)
+
+    standard = %{
+      "iat" => now,
+      "exp" => now + seconds,
+      "jti" => Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+    }
+
+    given =
+      %{
+        "sub" => opts[:sub],
+        "iss" => opts[:iss],
+        "aud" => opts[:aud],
+        "roles" => opts[:roles] && String.split(opts[:roles], ",", trim: true),
+        Keyword.get(opts, :tenant_claim, "tenantId") => opts[:tenant]
+      }
+      |> Map.reject(fn {_name, value} -> value == nil end)
+
+    claims = standard |> Map.merge(given) |> Map.merge(extra(opts[:claims]))
+    {:ok, Signing.jwt(claims, private_key)}
+  end
+
+  defp extra(nil), do: %{}
+
+  defp extra(json) do
+    case JSON.decode(json) do
+      {:ok, map} when is_map(map) -> map
+      _other -> raise "--claims must be a JSON object, as '{\"scope\":\"read\"}'"
+    end
+  end
 end
 
 format = fn format -> [format: String.to_atom(List.first(format, "binary"))] end
@@ -166,6 +230,20 @@ result =
       end)
 
       :ok
+
+    ["signing-keys", private_file, public_file] ->
+      with {:ok, {private_file, public_file}} <- Signing.generate_key_pair_files(private_file, public_file) do
+        IO.puts(private_file)
+        {:ok, public_file}
+      end
+
+    ["signing-public-pem", public_file, pem_file] ->
+      public_key = File.read!(public_file)
+      byte_size(public_key) == 32 || raise "#{public_file} is not a raw 32 byte Ed25519 public key"
+      Operations.create_file(pem_file, Signing.public_key_to_pem(public_key), mode: 0o644)
+
+    ["jwt-create" | args] ->
+      SmiJwt.create(args)
   end
 
 case result do

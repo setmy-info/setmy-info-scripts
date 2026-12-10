@@ -1,0 +1,29 @@
+.TH smi-pki-signing-public-pem "1" "December 2026" "SMI Toolset" "SMI PKI Command"
+.SH NAME
+smi-pki-signing-public-pem \- Write a raw Ed25519 public key as PEM
+.SH SYNOPSIS
+.B smi-pki-signing-public-pem
+.I PUBLIC_FILE PEM_FILE
+.SH DESCRIPTION
+.PP
+Reads the raw 32 byte Ed25519 public key \fIPUBLIC_FILE\fR (written by \fBsmi-pki-generate-signing-keys\fR) and
+writes it into the new file \fIPEM_FILE\fR, mode 0644, as a PEM SubjectPublicKeyInfo (RFC 8410):
+.PP
+.nf
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA...
+-----END PUBLIC KEY-----
+.fi
+.PP
+That is the form jwt.io, \fBopenssl pkey -pubin\fR and Keycloak read, and it can go into a service's
+\fBsmi.security.jwt.publicKey\fR as it is. The file name is printed. An existing \fIPEM_FILE\fR is never overwritten.
+.SH EXAMPLES
+.PP
+.B smi-pki-signing-public-pem jwt.pub.bin jwt.pub.pem
+.SH EXIT STATUS
+0 when the file was written; non-zero otherwise (not a 32 byte key, an existing file).
+.SH SEE ALSO
+.BR smi-pki-generate-signing-keys (1),
+.BR smi-jwt-create (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

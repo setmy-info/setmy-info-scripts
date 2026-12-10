@@ -1,0 +1,40 @@
+.TH smi-pki-generate-signing-keys "1" "December 2026" "SMI Toolset" "SMI PKI Command"
+.SH NAME
+smi-pki-generate-signing-keys \- Generate an Ed25519 key pair for signing, such as JWTs (EdDSA)
+.SH SYNOPSIS
+.B smi-pki-generate-signing-keys
+.I PRIVATE_FILE PUBLIC_FILE
+.SH DESCRIPTION
+.PP
+Generates a new random Ed25519 key pair and writes it as raw binary: the 32 byte private key into the new file
+\fIPRIVATE_FILE\fR with mode 0600, and the 32 byte public key into the new file \fIPUBLIC_FILE\fR with mode 0644.
+Both file names are printed.
+.PP
+The private key signs (\fBsmi-jwt-create\fR); keep it secret and off the service machines. The public key
+verifies; it is not secret. Services take it as PEM, hex or base64 in \fBsmi.security.jwt.publicKey\fR, and
+\fBsmi-pki-signing-public-pem\fR writes the PEM that jwt.io and OpenSSL read.
+.PP
+Ed25519 (EdDSA, RFC 8032 and RFC 8037) is the strongest JOSE signature algorithm in common use: 128-bit security,
+deterministic signatures, small keys. Existing files are never overwritten: when either file exists nothing is
+written.
+.PP
+It runs the Elixir script \fBsmi-pki-key-file.exs\fR, which calls \fBSetmyInfo.Cryptography.Signing\fR of the
+setmy.info Elixir libraries (Hex packages \fBsetmy_info_cryptography\fR and \fBsetmy_info_commons\fR, 1.6 or later).
+The first run downloads and compiles them with \fBMix.install\fR.
+.SH ENVIRONMENT
+.TP
+.B SMI_ELIXIR_SOURCE
+Local development: the directory of a setmy.info-elixir checkout, used instead of the Hex packages.
+.SH EXAMPLES
+.PP
+.B smi-pki-generate-signing-keys jwt.priv.bin jwt.pub.bin
+.br
+.B smi-pki-signing-public-pem jwt.pub.bin jwt.pub.pem
+.SH EXIT STATUS
+0 when both files were written; non-zero otherwise (an existing file, a missing directory).
+.SH SEE ALSO
+.BR smi-pki-signing-public-pem (1),
+.BR smi-jwt-create (1),
+.BR smi-pki-generate-key (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

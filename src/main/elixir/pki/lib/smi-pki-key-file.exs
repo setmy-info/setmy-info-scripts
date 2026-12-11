@@ -36,8 +36,8 @@ try do
   case System.get_env("SMI_ELIXIR_SOURCE") do
     nil ->
       Mix.install([
-        {:cryptography, "~> 1.7", hex: :setmy_info_cryptography},
-        {:commons, "~> 1.7", hex: :setmy_info_commons}
+        {:cryptography, "~> 1.8", hex: :setmy_info_cryptography},
+        {:commons, "~> 1.8", hex: :setmy_info_commons}
       ])
 
     source ->

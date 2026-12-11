@@ -5,7 +5,7 @@ cmake_minimum_required (VERSION 3.25.2)
 PROJECT (setmy-info-scripts LANGUAGES NONE)
 
 SET (PROJECT_VERSION_MAJOR              0)
-SET (PROJECT_VERSION_MINOR              163)
+SET (PROJECT_VERSION_MINOR              164)
 SET (PROJECT_VERSION_PATCH              0)
 SET (PROJECT_VERSION_TWEAK              0)
 

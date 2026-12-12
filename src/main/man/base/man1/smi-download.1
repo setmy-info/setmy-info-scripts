@@ -1,4 +1,4 @@
-.TH smi-download "1" "October 2025" "SMI Toolset 0.100.0" "SMI Base Command"
+.TH smi-download "1" "December 2026" "SMI Toolset" "SMI Base Command"
 .SH NAME
 smi-download \- Download a file using curl with automatic directory creation
 .SH SYNOPSIS
@@ -8,9 +8,13 @@ smi-download \- Download a file using curl with automatic directory creation
 .SH DESCRIPTION
 .PP
 .B smi-download
-downloads a file from \fIFROM_URL\fR and saves it to \fITO_FILE\fR using \fBcurl -L\fR.
+downloads a file from \fIFROM_URL\fR and saves it to \fITO_FILE\fR using \fBcurl -L --fail\fR.
 If the parent directory of \fITO_FILE\fR does not exist, it is created automatically.
 If the \fITO_FILE\fR already exists, the download is skipped.
+.PP
+The download goes to \fITO_FILE\fR\fB.part\fR, which gets the name \fITO_FILE\fR only when curl
+succeeds, so \fITO_FILE\fR is always a complete download. On an HTTP error or another curl failure the
+part file is removed and the exit status is the exit status of curl.
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

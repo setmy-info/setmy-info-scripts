@@ -1,9 +1,9 @@
 SQLITEJDBC_NAME=sqlite-jdbc
-SQLITEJDBC_VERSION=3.54.1.0
+SQLITEJDBC_VERSION=3.55.0.0
 SQLITEJDBC_JAR_FILE_NAME=${SQLITEJDBC_NAME}-${SQLITEJDBC_VERSION}.jar
 SQLITEJDBC_JAR_FILE_URL=https://github.com/xerial/sqlite-jdbc/releases/download/${SQLITEJDBC_VERSION}/${SQLITEJDBC_JAR_FILE_NAME}
 
-# https://github.com/xerial/sqlite-jdbc/releases/download/3.54.1.0/sqlite-jdbc-3.54.1.0.jar
+# https://github.com/xerial/sqlite-jdbc/releases/download/3.55.0.0/sqlite-jdbc-3.55.0.0.jar
 
 sqlitejdbc_download_func() {
     smi-download ${SQLITEJDBC_JAR_FILE_URL} ${HOME_PACKAGES_DIR}/${SQLITEJDBC_JAR_FILE_NAME}

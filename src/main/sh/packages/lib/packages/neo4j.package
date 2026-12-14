@@ -1,11 +1,11 @@
 NEO4J_NAME=neo4j
-NEO4J_VERSION=2026.10.2
+NEO4J_VERSION=2026.11.0
 NEO4J_REPO_FILE_NAME=${NEO4J_NAME}.repo
 NEO4J_GPG_KEY_URL=https://debian.neo4j.com/neotechnology.gpg.key
 
 # https://yum.neo4j.com/
 # https://neo4j.com/deployment-center/?gdb-selfmanaged&community
-# https://dist.neo4j.org/rpm/neo4j-2026.10.2-1.noarch.rpm
+# https://dist.neo4j.org/rpm/neo4j-2026.11.0-1.noarch.rpm
 # Community edition from the Neo4j yum repository, stable/latest line. The version is pinned: a newer one is
 # installed only when NEO4J_VERSION changes, so dnf upgrade does not upgrade the database by accident.
 # The RPM needs the system java-25 or java-21 package (dnf installs it) and brings cypher-shell and the neo4j

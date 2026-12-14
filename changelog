@@ -1,3 +1,6 @@
+* 2026-12-14 Imre Tabur <imre.tabur@mail.ee>
+- New command smi-ip in the base group: cat of ip.txt in the directory of smi-var-location, /var/opt/setmy.info/ip.txt on Linux, the external IP address smi-external-ip writes there by the half past timer. smi-ip(1) describes it; smi-external-ip(1) refers to it.
+
 * 2026-12-12 Imre Tabur <imre.tabur@mail.ee>
 - smi-download is shorter, without comments, and works the same: curl -L --fail into TO_FILE.part, renamed to TO_FILE when curl succeeds, removed on a failure, with the exit status of curl. The parent directory comes from dirname, as get_parent_dir of commons.sh turned a TO_FILE without a directory into a directory of that name; base.sh and commons.sh are not included any more. smi-download(1) describes the part file and the exit status.
 - mvn and mvn310 3.10.2 -> 3.10.3, https://dlcdn.apache.org/maven/maven-3/3.10.3/binaries/apache-maven-3.10.3-bin.tar.gz, which answers 200. The mvn310 profile named /opt/apache-maven-3.10.0, which no package installs any more; it names /opt/apache-maven-3.10.3.

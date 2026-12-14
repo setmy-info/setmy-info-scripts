@@ -1,0 +1,31 @@
+.TH smi-ip "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-ip \- print the external IP address kept by the half past timer
+.SH SYNOPSIS
+.B smi-ip
+.SH DESCRIPTION
+.PP
+.B smi-ip
+prints \fBip.txt\fR in the directory \fBsmi-var-location\fR(1) prints, the external IP address that
+\fBsmi-external-ip\fR(1) writes there at half past every hour by \fBsmi-half-past-run\fR(1). It does
+not ask any service itself; \fBsmi-external-ip\fR(1) does that.
+.PP
+When the file does not exist yet, \fBcat\fR prints the error and the exit status is 1.
+.SH FILES
+.TP
+.I /var/opt/setmy.info/ip.txt
+External IP address written by the half past plugin.
+.SH EXAMPLES
+.PP
+smi-ip
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-ip bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-external-ip (1),
+.BR smi-half-past-run (1),
+.BR smi-var-location (1)

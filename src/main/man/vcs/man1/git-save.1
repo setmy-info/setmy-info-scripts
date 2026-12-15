@@ -1,4 +1,4 @@
-.TH git-save "1" "November 2026" "SMI Toolset 0.156.0" "SMI Git Command"
+.TH git-save "1" "December 2026" "SMI Toolset" "SMI Git Command"
 .SH NAME
 git-save \- show the state, commit all changes and push them
 .SH SYNOPSIS
@@ -12,12 +12,18 @@ The \fBgit save\fR command saves the work of the current folder to the remote in
 .IP 2. 4
 \fBgit add .\fR: every change of the current folder and below it, new files included.
 .IP 3. 4
-\fBgit commit \-m\fR \fIMESSAGE\fR.
+\fBgit commit \-m\fR \fIMESSAGE\fR, with the issue ID of the branch in front of it, see below.
 .IP 4. 4
 \fBgit push\fR: to the push target of the current branch.
 .PP
 It stops on the first failing step, so nothing is pushed when there is nothing to commit or the commit
 fails. The message is required and is one argument, so it is quoted when it has spaces.
+.PP
+On a \fBfeature/\fR branch whose name starts, after \fBfeature/\fR, with a Jira issue ID, one or more
+letters, \fB\-\fR and one or more digits, such as \fBT\-00007\fR, \fBPBI\-1234\fR or \fBGDPR\-4321\fR,
+the commit message is that ID, a space and \fIMESSAGE\fR. Whatever follows the ID in the branch name is
+left out. When \fIMESSAGE\fR starts with the ID already, or the branch is not a \fBfeature/\fR branch or
+has no ID, \fIMESSAGE\fR is used as it is.
 .PP
 Git runs it as a subcommand because the executable \fBgit-save\fR is in the \fBPATH\fR.
 .SH OPTIONS
@@ -27,6 +33,9 @@ The commit message.
 .SH EXAMPLES
 .PP
 .B git save \(dqparandasin harude skripti\(dq
+.PP
+On the branch \fBfeature/T\-00007\-ai\-api\fR, \fBgit save \(dqAI API client\(dq\fR commits with the message
+\fBT\-00007 AI API client\fR.
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

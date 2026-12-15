@@ -7,7 +7,20 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
     exit 1
 fi
 
+MESSAGE=$1
+BRANCH=$(git symbolic-ref --short -q HEAD || true)
+
+case "${BRANCH}" in
+    feature/*)
+        ISSUE_ID=$(printf '%s\n' "${BRANCH#feature/}" | sed -n 's/^\([A-Za-z][A-Za-z]*-[0-9][0-9]*\).*/\1/p')
+        case "${MESSAGE}" in
+            "${ISSUE_ID}"*) ;;
+            *) [ -z "${ISSUE_ID}" ] || MESSAGE="${ISSUE_ID} ${MESSAGE}" ;;
+        esac
+        ;;
+esac
+
 git state
 git add .
-git commit -m "$1"
+git commit -m "${MESSAGE}"
 git push

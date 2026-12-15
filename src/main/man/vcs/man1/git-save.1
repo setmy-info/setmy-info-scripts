@@ -12,7 +12,8 @@ The \fBgit save\fR command saves the work of the current folder to the remote in
 \fBgit state\fR: the branches and the working tree status, before anything is changed.
 .IP 2. 4
 \fBgit add .\fR: every change of the current folder and below it, new files included. With
-\fIFILE\fRs, \fBgit add \-\-\fR \fIFILE\fR... instead: only those.
+\fIFILE\fRs, \fBgit add \-\-\fR \fIFILE\fR instead, for each one that exists, so new files are added; a
+deleted file or folder is left to the commit, which takes the deletion whether it is staged already or not.
 .IP 3. 4
 \fBgit commit \-m\fR \fIMESSAGE\fR, with the issue ID of the branch in front of it, see below. With
 \fIFILE\fRs, \fBgit commit \-m\fR \fIMESSAGE\fR \fB\-\-\fR \fIFILE\fR..., which commits only those files,
@@ -36,8 +37,8 @@ Git runs it as a subcommand because the executable \fBgit-save\fR is in the \fBP
 The commit message.
 .TP
 \fIFILE\fR...
-The files or folders to commit, instead of everything of the current folder. A file that does not
-exist and is not tracked stops the command before the commit.
+The files or folders to commit, instead of everything of the current folder, deleted ones included.
+A name that is neither on the disk nor known to git stops the command at the commit, before the push.
 .SH EXAMPLES
 .PP
 .B git save \(dqparandasin harude skripti\(dq

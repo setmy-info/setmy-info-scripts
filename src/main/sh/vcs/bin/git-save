@@ -26,7 +26,9 @@ if [ "$#" -eq 0 ]; then
     git add .
     git commit -m "${MESSAGE}"
 else
-    git add -- "$@"
+    for FILE in "$@"; do
+        [ ! -e "${FILE}" ] || git add -- "${FILE}"
+    done
     git commit -m "${MESSAGE}" -- "$@"
 fi
 git push

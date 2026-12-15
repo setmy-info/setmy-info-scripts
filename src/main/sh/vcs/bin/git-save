@@ -2,12 +2,13 @@
 
 set -e
 
-if [ "$#" -ne 1 ] || [ -z "$1" ]; then
-    echo "Usage: git save \"COMMIT MESSAGE\"" >&2
+if [ "$#" -lt 1 ] || [ -z "$1" ]; then
+    echo "Usage: git save \"COMMIT MESSAGE\" [FILE...]" >&2
     exit 1
 fi
 
 MESSAGE=$1
+shift
 BRANCH=$(git symbolic-ref --short -q HEAD || true)
 
 case "${BRANCH}" in
@@ -21,6 +22,11 @@ case "${BRANCH}" in
 esac
 
 git state
-git add .
-git commit -m "${MESSAGE}"
+if [ "$#" -eq 0 ]; then
+    git add .
+    git commit -m "${MESSAGE}"
+else
+    git add -- "$@"
+    git commit -m "${MESSAGE}" -- "$@"
+fi
 git push

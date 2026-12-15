@@ -4,15 +4,19 @@ git-save \- show the state, commit all changes and push them
 .SH SYNOPSIS
 .B git save
 \fIMESSAGE\fR
+.RI [ FILE ...]
 .SH DESCRIPTION
 .PP
 The \fBgit save\fR command saves the work of the current folder to the remote in one go:
 .IP 1. 4
 \fBgit state\fR: the branches and the working tree status, before anything is changed.
 .IP 2. 4
-\fBgit add .\fR: every change of the current folder and below it, new files included.
+\fBgit add .\fR: every change of the current folder and below it, new files included. With
+\fIFILE\fRs, \fBgit add \-\-\fR \fIFILE\fR... instead: only those.
 .IP 3. 4
-\fBgit commit \-m\fR \fIMESSAGE\fR, with the issue ID of the branch in front of it, see below.
+\fBgit commit \-m\fR \fIMESSAGE\fR, with the issue ID of the branch in front of it, see below. With
+\fIFILE\fRs, \fBgit commit \-m\fR \fIMESSAGE\fR \fB\-\-\fR \fIFILE\fR..., which commits only those files,
+whatever else is staged; the other changes stay in the working tree.
 .IP 4. 4
 \fBgit push\fR: to the push target of the current branch.
 .PP
@@ -30,12 +34,20 @@ Git runs it as a subcommand because the executable \fBgit-save\fR is in the \fBP
 .TP
 \fIMESSAGE\fR
 The commit message.
+.TP
+\fIFILE\fR...
+The files or folders to commit, instead of everything of the current folder. A file that does not
+exist and is not tracked stops the command before the commit.
 .SH EXAMPLES
 .PP
 .B git save \(dqparandasin harude skripti\(dq
 .PP
 On the branch \fBfeature/T\-00007\-ai\-api\fR, \fBgit save \(dqAI API client\(dq\fR commits with the message
 \fBT\-00007 AI API client\fR.
+.PP
+.B git save \(dqAI API client\(dq src/client.py README.md
+.PP
+Commits and pushes only the two files.
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

@@ -4,18 +4,53 @@
 ai \- fetch AI profiles from the knowledge app and print them
 .SH SYNOPSIS
 .B ai
-.I [PROFILE]...
+.RI [ PROFILE [ :CAT1,CAT2 ]]...
 .SH DESCRIPTION
 The
 .B ai
-command fetches Markdown content for one or more AI profiles from the remote
-knowledge app and prints it to standard output.
+command prints AI profiles as Markdown on standard output: for each profile the
+text of the remote knowledge app, then the user's own file of the same name.
 .PP
-Each
-.I PROFILE
-argument may be a plain profile name or use the
+The profiles of a run are, in this order: the entries of
+.I ai.profiles
+in the current working directory, the project's list committed with it; then the
+arguments; then
+.BR default ,
+unless one was listed. So in a project with
+.I ai.profiles
+the command line names only the extra ones, and
+.B ai
+alone prints the project's profiles.
+.PP
+An entry is a profile name, or
 .B name:cat1,cat2
-syntax to request specific categories of that profile.
+for categories of that profile. It is expanded into the files the knowledge app
+reads: a name alone is
+.IR name.md ,
+.B name:cat1,cat2
+is
+.I name-cat1.md
+and
+.IR name-cat2.md .
+Each of these is fetched and printed once, however often
+.I ai.profiles
+and the arguments list it:
+.B java java:tasks java
+prints
+.I java.md
+and
+.I java-tasks.md
+once each. A name or category with other characters than letters, digits,
+.BR _ ,
+.B .
+and
+.BR - ,
+or starting with a dot, is skipped and noted in the error file.
+.PP
+The user's own files are looked up by the same names in
+.IR $(smi-home-location)/profiles/ai ,
+that is
+.IR ~/.setmy.info/profiles/ai/java.md " or " java-tasks.md .
 .PP
 Profiles are retrieved via
 .BR curl (1)
@@ -51,14 +86,15 @@ to substitute environment variables before being printed.
 .PP
 If a file named
 .I ai.sh
-exists in the current working directory, it is sourced before processing each
-profile, allowing local environment variable definitions to be used during
+exists in the current working directory, it is sourced once before the profiles
+are fetched, allowing local environment variable definitions to be used during
 substitution.
 .PP
 The
 .B default
-profile is always fetched and appended last, unless it was explicitly listed
-in the arguments. This ensures baseline agent instructions are always present
+profile is always fetched and appended last, unless it was listed in
+.I ai.profiles
+or in the arguments. This ensures baseline agent instructions are always present
 at the end of the output, where they are least likely to be lost from the
 agent context window.
 .SH ENVIRONMENT
@@ -111,6 +147,16 @@ Fetch specific categories of a profile:
 .nf
 ai java:requirement,task
 .fi
+.PP
+In a project whose committed
+.I ai.profiles
+holds
+.BR "java maven springboot" ,
+the project's profiles and one more, java once:
+.PP
+.nf
+ai java postgresql
+.fi
 Against a knowledge app started locally (local profile):
 .PP
 .nf
@@ -132,6 +178,18 @@ and other variables.
 .TP
 .I $(smi-home-location)/ai.conf
 Optional user config file. Overrides the system config file.
+.TP
+.I ./ai.profiles
+The project's profiles, committed with it: entries separated by spaces or new
+lines,
+.B #
+starts a comment. Read from the current working directory on every run.
+.TP
+.I $(smi-home-location)/profiles/ai
+The user's own profiles,
+.I name.md
+and
+.IR name-category.md .
 .TP
 .I ./ai.sh
 Optional local script sourced for environment variable definitions used in substitution.

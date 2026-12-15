@@ -5,7 +5,7 @@ REM Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
 REM Usage: smi-build-tasklist [--output OUTPUT_FILE] [CONTENT_FILE...]
 REM If no files given, defaults to TASKLIST-CONTENT.md
 REM Reads AGENTS-INTRO.md if present.
-REM Reads profiles from ai.profiles if present.
+REM Adds the profiles of ai.profiles if present, through ai, which reads that file itself.
 
 set TARGET_FILE=TASKLIST.md
 set INTRO_FILE=AGENTS-INTRO.md
@@ -27,21 +27,12 @@ if exist "%INTRO_FILE%" (
     type nul > "%TARGET_FILE%"
 )
 
-REM Add AI profiles if the file exists
+REM Add AI profiles if the project has them: ai reads ai.profiles of the working directory itself
+REM (and adds default), each profile once.
 if exist "%PROFILES_FILE%" (
-    for /f "delims=" %%i in (%PROFILES_FILE%) do (
-        set PROFILES=%%i
-        goto :call_ai
-    )
-)
-goto :after_ai
-
-:call_ai
-if not "%PROFILES%"=="" (
-    call ai %PROFILES% >> "%TARGET_FILE%"
+    call ai >> "%TARGET_FILE%"
 )
 
-:after_ai
 echo.>> "%TARGET_FILE%"
 
 REM Append content files

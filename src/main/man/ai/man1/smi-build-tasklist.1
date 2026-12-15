@@ -36,10 +36,13 @@ Otherwise, the output file is started empty.
 .IP 2. 2
 If
 .I ai.profiles
-exists in the current directory, its content is read as a list of profiles. The
+exists in the current directory,
 .BR ai (1)
-command is then called with these profiles, fetching them from the remote knowledge
-app, and the output is appended to the output file.
+is called without arguments: it reads
+.I ai.profiles
+itself, adds
+.BR default ,
+prints each profile once, and its output is appended to the output file.
 Profile names may use the
 .B name:cat1,cat2
 syntax to request specific categories.
@@ -56,7 +59,10 @@ and appends it if found.
 Introduction section for the tasklist.
 .TP
 .I ai.profiles
-Space-separated list of AI profiles to include.
+The project's AI profiles, separated by spaces or new lines,
+.B #
+starts a comment; see
+.BR ai (1).
 .TP
 .I TASKLIST-CONTENT.md
 Default content section if no arguments are provided.

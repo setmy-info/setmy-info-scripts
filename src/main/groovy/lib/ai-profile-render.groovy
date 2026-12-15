@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
-// Usage: groovy ai-profile-render.groovy <profile1> [profile2] ...
+// Usage: groovy ai-profile-render.groovy [profile[:cat1,cat2]]...  (plus ./ai.profiles and default)
 // Profile format: name or name:cat1,cat2
 // Authentication: JWT_TOKEN (a ready Bearer token), or SMI_SECURITY_JWT_SECRET - the HS256 secret the
 // setmy.info Elixir service verifies with, the same variable - from which a 10 minute token is made;
@@ -120,7 +120,7 @@ def fetchProfile = { String profileName, List<String> categories ->
     }
     def requestBody = "{\"ai\":[${profileEntry}]}"
 
-    // Any failure - no connection, an error answer - is one line on stderr and no output.
+    // Any failure - no connection, an error answer - is one line in the error file and no output.
     try {
     def url = new URL("${knowledgeAppUrl}/api/ai")
     def connection = url.openConnection() as HttpURLConnection
@@ -149,54 +149,64 @@ def fetchProfile = { String profileName, List<String> categories ->
     }
 }
 
-if (args.length == 0) {
-    System.err.println 'Usage: ai-profile-render <profile1> [profile2] ...'
-    System.exit(1)
-}
-
 if (!jwtToken) {
     errorLog('neither JWT_TOKEN nor SMI_SECURITY_JWT_SECRET set, knowledge app skipped')
 }
 
+// The user's own profiles, $(smi-home-location)/profiles/ai, by the knowledge app's file names.
 def userHome = System.getProperty('user.home') ?: System.getenv('USERPROFILE') ?: System.getenv('HOME')
-def localAiDir = userHome ? new File("${userHome}/.setmy.info/profiles/ai") : null
+def smiHome = homeDir ?: (userHome ? "${userHome}/.setmy.info" : null)
+def localAiDir = smiHome ? new File(smiHome, 'profiles/ai') : null
 
-def defaultRequested = args.any { it.split(':', 2)[0] == 'default' }
-
-args.each { profileArg ->
-    def parts = profileArg.split(':', 2)
-    def profileName = parts[0]
-    def categories = parts.length > 1 ? parts[1].split(',').toList() : []
-
-    // REST first
-    if (jwtToken) {
-        def content = fetchProfile(profileName, categories)
-        if (content) {
-            print renderContent(content)
-        }
-    }
-
-    // Local home folder profile
-    if (localAiDir) {
-        def localFile = new File(localAiDir, "${profileName}.md")
-        if (localFile.exists()) {
-            print renderContent(localFile.text)
-        }
+// The profiles of one run: ./ai.profiles of the working directory (the project's, committed with
+// it; words separated by spaces or new lines, # starts a comment), then the arguments, then default
+// unless one was listed. name:cat1,cat2 becomes the units name:cat1 and name:cat2, the files
+// name-cat1.md and name-cat2.md; name alone is name.md. Each unit is printed once.
+def safe = { String part -> part ==~ /[A-Za-z0-9_.-]+/ && !part.startsWith('.') }
+def units = new LinkedHashSet<String>()
+def addUnit = { String unit ->
+    def parts = unit.split(':', -1)
+    if (parts.length <= 2 && parts.every { safe(it) }) {
+        units << unit
+    } else {
+        errorLog("not a profile name, skipped: ${unit}")
     }
 }
+def entries = []
+def projectFile = new File('ai.profiles')
+if (projectFile.exists()) {
+    projectFile.eachLine { line -> entries.addAll(line.replaceFirst(/#.*/, '').trim().split(/\s+/).findAll { it }) }
+}
+entries.addAll(args as List)
+entries.each { String entry ->
+    def parts = entry.split(':', 2)
+    def categories = parts.length > 1 ? parts[1].split(',').findAll { it } : []
+    if (categories) {
+        categories.each { addUnit("${parts[0]}:${it}".toString()) }
+    } else {
+        addUnit(parts[0])
+    }
+}
+if (!units.any { it == 'default' || it.startsWith('default:') }) {
+    units << 'default'
+}
 
-if (!defaultRequested) {
-    // REST first
+units.each { String unit ->
+    def parts = unit.split(':', 2)
+    def name = parts[0]
+    def category = parts.length > 1 ? parts[1] : null
+
+    // The knowledge app first
     if (jwtToken) {
-        def content = fetchProfile('default', [])
+        def content = fetchProfile(name, category ? [category] : [])
         if (content) {
-            print renderContent(content)
+            print renderContent(content.endsWith('\n') ? content : content + '\n')
         }
     }
 
-    // Local home folder default profile
+    // Then the user's own file of the same name
     if (localAiDir) {
-        def localFile = new File(localAiDir, 'default.md')
+        def localFile = new File(localAiDir, category ? "${name}-${category}.md" : "${name}.md")
         if (localFile.exists()) {
             print renderContent(localFile.text)
         }

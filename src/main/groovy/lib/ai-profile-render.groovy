@@ -1,7 +1,9 @@
 // Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
 // Usage: groovy ai-profile-render.groovy <profile1> [profile2] ...
 // Profile format: name or name:cat1,cat2
-// Requires JWT_TOKEN environment variable for authentication.
+// Authentication: JWT_TOKEN (a ready Bearer token), or SMI_SECURITY_JWT_SECRET - the HS256 secret the
+// setmy.info Elixir service verifies with, the same variable - from which a 10 minute token is made;
+// AI_KNOWLEDGE_APP_TENANT is its optional tenantId claim. Runs anywhere: no file of the API machine.
 // Variable overrides: ai.sh in current directory (KEY=VALUE)
 // Config: $(smi-etc-location)/ai.conf, $(smi-home-location)/ai.conf (KEY=VALUE)
 // Env: AI_KNOWLEDGE_APP_URL overrides config files (default: http://localhost:8800)
@@ -52,6 +54,49 @@ System.getenv().each { k, v -> vars[k] = v }
 def knowledgeAppUrl = vars['AI_KNOWLEDGE_APP_URL'] ?: 'http://localhost:8800'
 def jwtToken = vars['JWT_TOKEN'] ?: ''
 
+// Quiet: stdout is profile text only, nothing on stderr; every failure is appended as one line to
+// AI_ERROR_FILE, default $(smi-home-location)/ai.err, for later analysis. Never a token or a secret.
+def errorFile = new File(vars['AI_ERROR_FILE'] ?: "${homeDir ?: (System.getProperty('user.home') + '/.setmy.info')}/ai.err")
+def errorLog = { String message ->
+    try {
+        errorFile.parentFile?.mkdirs()
+        errorFile << "${java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)} ai: ${message}\n"
+    } catch (Exception ignored) {
+        // an error file that cannot be written is ignored, the output stays clean
+    }
+}
+
+// HS256 JWT as smi-jwt-create makes it without --key.
+def hs256Token = { String secret ->
+    def b64 = { byte[] bytes -> Base64.urlEncoder.withoutPadding().encodeToString(bytes) }
+    def jsonString = { String v -> '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+    long now = System.currentTimeMillis().intdiv(1000)
+    def jti = new byte[16]
+    new java.security.SecureRandom().nextBytes(jti)
+    def claims = [
+        "\"iat\":${now}",
+        "\"exp\":${now + 600}",
+        "\"jti\":${jsonString(b64(jti))}",
+        "\"sub\":${jsonString(vars['USER'] ?: vars['USERNAME'] ?: 'ai')}"
+    ]
+    if (vars['AI_KNOWLEDGE_APP_TENANT']) {
+        claims << "\"tenantId\":${jsonString(vars['AI_KNOWLEDGE_APP_TENANT'])}"
+    }
+    def input = b64('{"alg":"HS256","typ":"JWT"}'.getBytes('UTF-8')) + '.' +
+        b64(('{' + claims.join(',') + '}').getBytes('UTF-8'))
+    def mac = javax.crypto.Mac.getInstance('HmacSHA256')
+    mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes('UTF-8'), 'HmacSHA256'))
+    return input + '.' + b64(mac.doFinal(input.getBytes('US-ASCII')))
+}
+
+if (!jwtToken && vars['SMI_SECURITY_JWT_SECRET']) {
+    if (vars['SMI_SECURITY_JWT_SECRET'].getBytes('UTF-8').length < 32) {
+        errorLog('SMI_SECURITY_JWT_SECRET is shorter than 32 bytes, no token made')
+    } else {
+        jwtToken = hs256Token(vars['SMI_SECURITY_JWT_SECRET'])
+    }
+}
+
 def varPattern = Pattern.compile(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/)
 
 def renderContent = { String content ->
@@ -75,6 +120,8 @@ def fetchProfile = { String profileName, List<String> categories ->
     }
     def requestBody = "{\"ai\":[${profileEntry}]}"
 
+    // Any failure - no connection, an error answer - is one line on stderr and no output.
+    try {
     def url = new URL("${knowledgeAppUrl}/api/ai")
     def connection = url.openConnection() as HttpURLConnection
     connection.setRequestMethod('POST')
@@ -93,7 +140,11 @@ def fetchProfile = { String profileName, List<String> categories ->
     if (responseCode == 200) {
         return connection.inputStream.getText('UTF-8')
     } else {
-        System.err.println("ERROR: Failed to fetch profile '${profileName}': HTTP ${responseCode}")
+        errorLog("${knowledgeAppUrl}/api/ai failed for profile ${profileName}: HTTP ${responseCode}")
+        return ''
+    }
+    } catch (Exception e) {
+        errorLog("${knowledgeAppUrl}/api/ai failed for profile ${profileName}: ${e.class.simpleName}: ${e.message}")
         return ''
     }
 }
@@ -104,7 +155,7 @@ if (args.length == 0) {
 }
 
 if (!jwtToken) {
-    System.err.println 'WARNING: JWT_TOKEN environment variable is not set, skipping remote knowledge app'
+    errorLog('neither JWT_TOKEN nor SMI_SECURITY_JWT_SECRET set, knowledge app skipped')
 }
 
 def userHome = System.getProperty('user.home') ?: System.getenv('USERPROFILE') ?: System.getenv('HOME')

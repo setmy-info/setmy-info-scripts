@@ -1,23 +1,25 @@
 .TH smi-jwt-create "1" "December 2026" "SMI Toolset" "SMI PKI Command"
 .SH NAME
-smi-jwt-create \- Create a JSON Web Token signed with an Ed25519 private key (EdDSA)
+smi-jwt-create \- Create a JSON Web Token signed with an Ed25519 private key (EdDSA) or a secret (HS256)
 .SH SYNOPSIS
 .B smi-jwt-create
-.B \-\-key
-.I PRIVATE_FILE
+[\fB\-\-key\fR \fIPRIVATE_FILE\fR]
 [\fB\-\-expires\fR \fIDURATION\fR] [\fB\-\-sub\fR \fISUBJECT\fR] [\fB\-\-iss\fR \fIISSUER\fR] [\fB\-\-aud\fR \fIAUDIENCE\fR]
 [\fB\-\-roles\fR \fIR1,R2\fR] [\fB\-\-tenant\fR \fITENANT\fR] [\fB\-\-tenant\-claim\fR \fINAME\fR] [\fB\-\-claims\fR \fIJSON\fR]
 .SH DESCRIPTION
 .PP
 Prints a JWT (RFC 7519) with header \fB{"alg":"EdDSA","typ":"JWT"}\fR, signed with the raw 32 byte Ed25519 private
-key \fIPRIVATE_FILE\fR written by \fBsmi-pki-generate-signing-keys\fR. Only the token is printed, on one line.
+key \fIPRIVATE_FILE\fR written by \fBsmi-pki-generate-signing-keys\fR. Without \fB\-\-key\fR the header is
+\fB{"alg":"HS256","typ":"JWT"}\fR and the token is signed with the secret of the environment variable
+\fBSMI_SECURITY_JWT_SECRET\fR, the same variable a setmy.info Elixir service verifies HS256 tokens with. The secret
+is never an argument, as arguments are visible to every user in \fBps\fR. Only the token is printed, on one line.
 .PP
 The payload always has \fBiat\fR (now), \fBexp\fR (now plus \fB\-\-expires\fR) and \fBjti\fR (a random id). The
 options add the registered claims \fBsub\fR, \fBiss\fR and \fBaud\fR, the array \fBroles\fR and the tenant claim.
 \fB\-\-claims\fR is a JSON object merged last: it adds any extended claim and can replace every other one.
 .TP
 .BI \-\-key " PRIVATE_FILE"
-The private key; required.
+The Ed25519 private key, for EdDSA. Without it \fBSMI_SECURITY_JWT_SECRET\fR is required.
 .TP
 .BI \-\-expires " DURATION"
 Lifetime: a number with an optional unit \fBs\fR, \fBm\fR, \fBh\fR, \fBd\fR, \fBw\fR or \fBy\fR (365.25 days),
@@ -50,6 +52,9 @@ smi:
 .fi
 .PP
 or the environment overrides \fBSMI_SECURITY_JWT_ALGORITHM=EdDSA\fR and \fBSMI_SECURITY_JWT_PUBLIC_KEY\fR.
+.PP
+An HS256 token of this command, made without \fB\-\-key\fR, is accepted by a service with \fBalgorithm: HS256\fR
+and the same secret, in its profile yaml or in \fBSMI_SECURITY_JWT_SECRET\fR.
 .SH EXAMPLES
 .PP
 A key pair, its PEM, and a token for 100 years:
@@ -64,14 +69,26 @@ TOKEN=$(smi-jwt-create --key jwt.priv.bin --expires 100y \\
 echo "$TOKEN"
 .fi
 .PP
+An HS256 token for an hour, with the secret of the service in the environment:
+.PP
+.nf
+export SMI_SECURITY_JWT_SECRET=local-development-only-secret-0123456789
+TOKEN=$(smi-jwt-create --sub alice --tenant local)
+.fi
+.PP
 Using it:
 .PP
 .nf
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8150/api/examples
 .fi
 .SH EXIT STATUS
-0 when the token was printed; non-zero otherwise (no or not a 32 byte key, a bad duration, \-\-claims that is not a
+0 when the token was printed; non-zero otherwise (no \-\-key and no SMI_SECURITY_JWT_SECRET, a secret shorter than
+32 bytes, not a 32 byte key, a bad duration, \-\-claims that is not a
 JSON object, an unknown option).
+.SH ENVIRONMENT
+.TP
+.B SMI_SECURITY_JWT_SECRET
+The HS256 secret, at least 32 bytes, used when \fB\-\-key\fR is not given.
 .SH FILES
 .TP
 .I $(smi-lib-location)/elixir/smi-pki-key-file.exs

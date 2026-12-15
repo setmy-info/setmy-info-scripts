@@ -20,10 +20,11 @@
 #       The raw public key as PEM (SubjectPublicKeyInfo), for jwt.io, OpenSSL, YAML.
 #   smi-pki-key-file.exs signing-private-pem PRIVATE_FILE PEM_FILE
 #       The raw private key as PEM (PKCS #8), mode 0600, for OpenSSL and other JWT tools.
-#   smi-pki-key-file.exs jwt-create --key PRIVATE_FILE [--expires 1h] [--sub S] [--iss I] [--aud A]
+#   smi-pki-key-file.exs jwt-create [--key PRIVATE_FILE] [--expires 1h] [--sub S] [--iss I] [--aud A]
 #                                   [--roles r1,r2] [--tenant T] [--tenant-claim tenantId] [--claims JSON]
 #       Prints an EdDSA JWT with iat, exp and a random jti, then the given claims; --claims
-#       (a JSON object) is merged last, so it can add and replace any claim.
+#       (a JSON object) is merged last, so it can add and replace any claim. Without --key an
+#       HS256 JWT with the secret of the environment variable SMI_SECURITY_JWT_SECRET.
 # Stdout is only the file name: Mix.install's download and build output is collected
 # and shown, on stderr, only when the install fails.
 # Local development: SMI_ELIXIR_SOURCE=/path/to/setmy.info-elixir uses that checkout's
@@ -111,9 +112,7 @@ defmodule SmiJwt do
 
   def create(args) do
     {opts, []} = OptionParser.parse!(args, strict: @options)
-    key = opts[:key] || raise "--key PRIVATE_FILE is required"
-    private_key = File.read!(key)
-    byte_size(private_key) == 32 || raise "#{key} is not a raw 32 byte Ed25519 private key"
+    sign = signer(opts[:key], System.get_env("SMI_SECURITY_JWT_SECRET", ""))
 
     {:ok, seconds} =
       with :error <- Signing.duration_seconds(Keyword.get(opts, :expires, "1h")),
@@ -138,8 +137,32 @@ defmodule SmiJwt do
       |> Map.reject(fn {_name, value} -> value == nil end)
 
     claims = standard |> Map.merge(given) |> Map.merge(extra(opts[:claims]))
-    {:ok, Signing.jwt(claims, private_key)}
+    {:ok, sign.(claims)}
   end
+
+  # --key: EdDSA with the raw Ed25519 private key file. Without it HS256 with the secret of
+  # SMI_SECURITY_JWT_SECRET, the variable a setmy.info Elixir service verifies HS256 tokens with.
+  # The secret is read from the environment only, never from an argument (ps shows those).
+  defp signer(key, secret) when is_binary(key) do
+    private_key = File.read!(key)
+    byte_size(private_key) == 32 || raise "#{key} is not a raw 32 byte Ed25519 private key"
+    fn claims -> Signing.jwt(claims, private_key) end
+  end
+
+  defp signer(nil, ""),
+    do: raise("--key PRIVATE_FILE (EdDSA) or SMI_SECURITY_JWT_SECRET (HS256) is required")
+
+  defp signer(nil, secret) do
+    byte_size(secret) >= 32 || raise "SMI_SECURITY_JWT_SECRET is shorter than 32 bytes, HS256 needs at least 32"
+    fn claims -> hs256(claims, secret) end
+  end
+
+  defp hs256(claims, secret) do
+    input = part(%{"alg" => "HS256", "typ" => "JWT"}) <> "." <> part(claims)
+    input <> "." <> Base.url_encode64(:crypto.mac(:hmac, :sha256, secret, input), padding: false)
+  end
+
+  defp part(map), do: map |> JSON.encode!() |> Base.url_encode64(padding: false)
 
   defp extra(nil), do: %{}
 

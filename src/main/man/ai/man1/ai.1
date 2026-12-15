@@ -23,9 +23,27 @@ by sending an HTTP POST request to
 .I ${AI_KNOWLEDGE_APP_URL}/api/ai
 (default:
 .IR http://localhost:8800/api/ai ).
-Authentication is performed using the
+Authentication is a Bearer token: the
 .B JWT_TOKEN
-environment variable as a Bearer token.
+environment variable, or, when it is not set, a token for this run (10 minutes) that
+.BR smi-jwt-create (1)
+makes with the HS256 secret of
+.BR SMI_SECURITY_JWT_SECRET ,
+the same variable the setmy.info Elixir service verifies tokens with.
+.PP
+.B ai
+is quiet. Standard output carries only profile text: on success the Markdown the
+knowledge app decrypted. Every failure \- an error answer (401, 422, 503), no
+connection, no token \- adds nothing to it and nothing to standard error: it is
+appended as one line, with the UTC time, to the error file
+.B AI_ERROR_FILE
+for later analysis, each once per run, with the reason curl or smi-jwt-create
+gave. A token or a secret is never written there. The exit status stays 0.
+.PP
+.B ai
+reads no file of the machine the knowledge app runs on: it is configured by
+environment variables only, so it runs the same on a workstation, in a container
+or in an Argo workflow step, where the variables come from a Kubernetes Secret.
 .PP
 The fetched content is processed through
 .BR envsubst (1)
@@ -46,7 +64,29 @@ agent context window.
 .SH ENVIRONMENT
 .TP
 .B JWT_TOKEN
-Required. Bearer token for authenticating with the knowledge app.
+Bearer token for the knowledge app, for example one made on an admin machine with
+.BR smi-jwt-create (1)
+and given to a workflow step from a Secret. Wins over
+.BR SMI_SECURITY_JWT_SECRET .
+.TP
+.B SMI_SECURITY_JWT_SECRET
+The HS256 secret of the knowledge app, at least 32 bytes. Used when
+.B JWT_TOKEN
+is not set: a token for this run is made with it. Whoever has it can make any
+token, so give it only where the service itself could be configured; elsewhere
+give
+.BR JWT_TOKEN .
+.TP
+.B AI_KNOWLEDGE_APP_TENANT
+Optional tenantId claim of the token made from
+.BR SMI_SECURITY_JWT_SECRET .
+.TP
+.B AI_ERROR_FILE
+The file failures are appended to. Default
+.IR $(smi-home-location)/ai.err ,
+that is
+.IR ~/.setmy.info/ai.err .
+An error file that cannot be written is ignored.
 .TP
 .B AI_KNOWLEDGE_APP_URL
 Base URL of the knowledge app. Overrides any value set in the config files.
@@ -71,6 +111,18 @@ Fetch specific categories of a profile:
 .nf
 ai java:requirement,task
 .fi
+Against a knowledge app started locally (local profile):
+.PP
+.nf
+export SMI_SECURITY_JWT_SECRET=local-development-only-secret-0123456789
+ai java
+.fi
+.PP
+Against a remote one, with a ready token:
+.PP
+.nf
+AI_KNOWLEDGE_APP_URL=https://knowledge.example.org JWT_TOKEN=eyJ... ai java
+.fi
 .SH FILES
 .TP
 .I $(smi-etc-location)/ai.conf
@@ -83,9 +135,13 @@ Optional user config file. Overrides the system config file.
 .TP
 .I ./ai.sh
 Optional local script sourced for environment variable definitions used in substitution.
+.TP
+.I $(smi-home-location)/ai.err
+The default error file, appended to, never truncated.
 .SH SEE ALSO
 .BR envsubst (1),
 .BR curl (1),
+.BR smi-jwt-create (1),
 .BR smi-build-tasklist (1),
 .BR smi-agent (1)
 .SH AUTHOR

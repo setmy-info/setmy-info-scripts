@@ -11,16 +11,17 @@ The
 command prints AI profiles as Markdown on standard output: for each profile the
 text of the remote knowledge app, then the user's own file of the same name.
 .PP
-The profiles of a run are, in this order: the entries of
-.I ai.profiles
-in the current working directory, the project's list committed with it; then the
-arguments; then
+The profiles of a run are the arguments, then
 .BR default ,
-unless one was listed. So in a project with
-.I ai.profiles
-the command line names only the extra ones, and
+unless one was listed.
 .B ai
-alone prints the project's profiles.
+reads no profile list of its own; a project's
+.I ai.profiles
+is read by
+.BR smi-build-tasklist (1),
+which passes its entries to
+.B ai
+as arguments.
 .PP
 An entry is a profile name, or
 .B name:cat1,cat2
@@ -32,9 +33,7 @@ is
 .I name-cat1.md
 and
 .IR name-cat2.md .
-Each of these is fetched and printed once, however often
-.I ai.profiles
-and the arguments list it:
+Each of these is fetched and printed once, however often the arguments list it:
 .B java java:tasks java
 prints
 .I java.md
@@ -57,7 +56,7 @@ Profiles are retrieved via
 by sending an HTTP POST request to
 .I ${AI_KNOWLEDGE_APP_URL}/api/ai
 (default:
-.IR http://localhost:8800/api/ai ).
+.IR http://localhost:8142/api/ai ).
 Authentication is a Bearer token: the
 .B JWT_TOKEN
 environment variable, or, when it is not set, a token for this run (10 minutes) that
@@ -92,9 +91,7 @@ substitution.
 .PP
 The
 .B default
-profile is always fetched and appended last, unless it was listed in
-.I ai.profiles
-or in the arguments. This ensures baseline agent instructions are always present
+profile is always fetched and appended last, unless it was listed in the arguments. This ensures baseline agent instructions are always present
 at the end of the output, where they are least likely to be lost from the
 agent context window.
 .SH ENVIRONMENT
@@ -127,7 +124,7 @@ An error file that cannot be written is ignored.
 .B AI_KNOWLEDGE_APP_URL
 Base URL of the knowledge app. Overrides any value set in the config files.
 Defaults to
-.IR http://localhost:8800
+.IR http://localhost:8142
 if not set in environment or config files.
 .SH EXAMPLES
 Fetch a single profile:
@@ -146,16 +143,6 @@ Fetch specific categories of a profile:
 .PP
 .nf
 ai java:requirement,task
-.fi
-.PP
-In a project whose committed
-.I ai.profiles
-holds
-.BR "java maven springboot" ,
-the project's profiles and one more, java once:
-.PP
-.nf
-ai java postgresql
 .fi
 Against a knowledge app started locally (local profile):
 .PP
@@ -178,12 +165,6 @@ and other variables.
 .TP
 .I $(smi-home-location)/ai.conf
 Optional user config file. Overrides the system config file.
-.TP
-.I ./ai.profiles
-The project's profiles, committed with it: entries separated by spaces or new
-lines,
-.B #
-starts a comment. Read from the current working directory on every run.
 .TP
 .I $(smi-home-location)/profiles/ai
 The user's own profiles,

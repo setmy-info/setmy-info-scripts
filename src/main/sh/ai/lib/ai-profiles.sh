@@ -1,13 +1,13 @@
 # The client side of the knowledge app; it runs anywhere - a workstation, an Argo workflow step -
 # and needs only the URL and a way to authenticate, never files of the API machine:
-#   AI_KNOWLEDGE_APP_URL     the service, default http://localhost:8800
+#   AI_KNOWLEDGE_APP_URL     the service, default http://localhost:8142
 #   JWT_TOKEN                a ready Bearer token (smi-jwt-create on an admin machine), or
 #   SMI_SECURITY_JWT_SECRET  the HS256 secret the service verifies with - the same variable the
 #                            setmy.info Elixir service reads - a token for this run is made with it
 #   AI_KNOWLEDGE_APP_TENANT  optional tenantId claim of that token
 #   AI_ERROR_FILE            where failures are appended, default $(smi-home-location)/ai.err
-# The profiles: ./ai.profiles of the working directory (committed with the project), then the
-# arguments, then default; see executeAis.
+# The profiles: the arguments, then default; see executeAis. A project's ai.profiles is read by
+# smi-build-tasklist, which passes its entries as arguments.
 # ai is quiet: stdout is profile text only, nothing goes to stderr; every failure is one line in
 # AI_ERROR_FILE (never a token or a secret).
 _AI_ENV_URL="${AI_KNOWLEDGE_APP_URL}"
@@ -22,7 +22,7 @@ if [ -f "${_AI_HOME_CONF}" ]; then
 fi
 unset _AI_ETC_CONF _AI_HOME_CONF
 # The environment wins over the config files.
-AI_KNOWLEDGE_APP_URL="${_AI_ENV_URL:-${AI_KNOWLEDGE_APP_URL:-http://localhost:8800}}"
+AI_KNOWLEDGE_APP_URL="${_AI_ENV_URL:-${AI_KNOWLEDGE_APP_URL:-http://localhost:8142}}"
 unset _AI_ENV_URL
 AI_ERROR_FILE="${_AI_ENV_ERROR_FILE:-${AI_ERROR_FILE:-$(smi-home-location)/ai.err}}"
 unset _AI_ENV_ERROR_FILE
@@ -69,19 +69,13 @@ _aiWarnOnce() {
     _aiError "${2}"
 }
 
-# The profiles of one run: the entries of ./ai.profiles (the project's, committed with it; words
-# separated by spaces or new lines, # starts a comment), then the arguments, then default unless
-# one was listed. An entry is name or name:cat1,cat2 and becomes the units name, or name:cat1 and
+# The profiles of one run: the arguments, then default unless one was listed. An entry is name or name:cat1,cat2 and becomes the units name, or name:cat1 and
 # name:cat2 - the files the knowledge app reads, name.md and name-cat1.md, name-cat2.md. Each unit
-# is fetched and printed once, however often the file and the arguments list it.
+# is fetched and printed once, however often the arguments list it.
 executeAis() {
     _AI_UNITS=""
-    _AI_PROJECT=""
-    if [ -f "ai.profiles" ]; then
-        _AI_PROJECT="$(sed 's/#.*//' "ai.profiles" | tr '\t\r\n' '   ')"
-    fi
     set -f
-    for _AI_ENTRY in ${_AI_PROJECT} "$@"; do
+    for _AI_ENTRY in "$@"; do
         _aiAddEntry "${_AI_ENTRY}"
     done
     set +f
@@ -89,7 +83,7 @@ executeAis() {
         *" default "* | *" default:"*) ;;
         *) _aiAddUnit default ;;
     esac
-    unset _AI_PROJECT _AI_ENTRY
+    unset _AI_ENTRY
 
     # Source ai.sh if present in current folder for variable overrides
     if [ -f "ai.sh" ]; then

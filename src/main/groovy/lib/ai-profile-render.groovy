@@ -1,12 +1,12 @@
 // Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
-// Usage: groovy ai-profile-render.groovy [profile[:cat1,cat2]]...  (plus ./ai.profiles and default)
+// Usage: groovy ai-profile-render.groovy [profile[:cat1,cat2]]...  (plus default)
 // Profile format: name or name:cat1,cat2
 // Authentication: JWT_TOKEN (a ready Bearer token), or SMI_SECURITY_JWT_SECRET - the HS256 secret the
 // setmy.info Elixir service verifies with, the same variable - from which a 10 minute token is made;
 // AI_KNOWLEDGE_APP_TENANT is its optional tenantId claim. Runs anywhere: no file of the API machine.
 // Variable overrides: ai.sh in current directory (KEY=VALUE)
 // Config: $(smi-etc-location)/ai.conf, $(smi-home-location)/ai.conf (KEY=VALUE)
-// Env: AI_KNOWLEDGE_APP_URL overrides config files (default: http://localhost:8800)
+// Env: AI_KNOWLEDGE_APP_URL overrides config files (default: http://localhost:8142)
 
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -51,7 +51,7 @@ loadKeyValueFile(shFile)
 // Environment variables override config files
 System.getenv().each { k, v -> vars[k] = v }
 
-def knowledgeAppUrl = vars['AI_KNOWLEDGE_APP_URL'] ?: 'http://localhost:8800'
+def knowledgeAppUrl = vars['AI_KNOWLEDGE_APP_URL'] ?: 'http://localhost:8142'
 def jwtToken = vars['JWT_TOKEN'] ?: ''
 
 // Quiet: stdout is profile text only, nothing on stderr; every failure is appended as one line to
@@ -158,9 +158,7 @@ def userHome = System.getProperty('user.home') ?: System.getenv('USERPROFILE') ?
 def smiHome = homeDir ?: (userHome ? "${userHome}/.setmy.info" : null)
 def localAiDir = smiHome ? new File(smiHome, 'profiles/ai') : null
 
-// The profiles of one run: ./ai.profiles of the working directory (the project's, committed with
-// it; words separated by spaces or new lines, # starts a comment), then the arguments, then default
-// unless one was listed. name:cat1,cat2 becomes the units name:cat1 and name:cat2, the files
+// The profiles of one run: the arguments, then default unless one was listed. name:cat1,cat2 becomes the units name:cat1 and name:cat2, the files
 // name-cat1.md and name-cat2.md; name alone is name.md. Each unit is printed once.
 def safe = { String part -> part ==~ /[A-Za-z0-9_.-]+/ && !part.startsWith('.') }
 def units = new LinkedHashSet<String>()
@@ -172,12 +170,7 @@ def addUnit = { String unit ->
         errorLog("not a profile name, skipped: ${unit}")
     }
 }
-def entries = []
-def projectFile = new File('ai.profiles')
-if (projectFile.exists()) {
-    projectFile.eachLine { line -> entries.addAll(line.replaceFirst(/#.*/, '').trim().split(/\s+/).findAll { it }) }
-}
-entries.addAll(args as List)
+def entries = args as List
 entries.each { String entry ->
     def parts = entry.split(':', 2)
     def categories = parts.length > 1 ? parts[1].split(',').findAll { it } : []

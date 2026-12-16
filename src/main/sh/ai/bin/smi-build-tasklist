@@ -5,7 +5,7 @@
 # Usage: smi-build-tasklist [--output OUTPUT_FILE] [CONTENT_FILE...]
 # If no files given, defaults to TASKLIST-CONTENT.md
 # Reads AGENTS-INTRO.md if present.
-# Adds the profiles of ai.profiles if present, through ai(1), which reads that file itself.
+# Reads profiles from ai.profiles if present.
 
 TARGET_FILE="TASKLIST.md"
 INTRO_FILE="AGENTS-INTRO.md"
@@ -33,10 +33,15 @@ else
     : > "${TARGET_FILE}"
 fi
 
-# Add AI profiles if the project has them: ai reads ai.profiles of the working directory itself
-# (and adds default), each profile once.
+# Add AI profiles if the file exists
 if [ -f "${PROFILES_FILE}" ]; then
-    ai >> "${TARGET_FILE}"
+    PROFILES=$(cat "${PROFILES_FILE}")
+    if [ -n "${PROFILES}" ]; then
+        # Ensure ai command is available, or use absolute path if necessary
+        # In this project, ai is usually in the path after installation.
+        # For now, we assume 'ai' is in the PATH.
+        ai ${PROFILES} >> "${TARGET_FILE}"
+    fi
 fi
 
 echo "" >> "${TARGET_FILE}"

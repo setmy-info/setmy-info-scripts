@@ -143,7 +143,7 @@ defmodule SmiJwt do
   # --key: EdDSA with the raw Ed25519 private key file. Without it HS256 with the secret of
   # SMI_SECURITY_JWT_SECRET, the variable a setmy.info Elixir service verifies HS256 tokens with.
   # The secret is read from the environment only, never from an argument (ps shows those).
-  defp signer(key, secret) when is_binary(key) do
+  defp signer(key, _secret) when is_binary(key) do
     private_key = File.read!(key)
     byte_size(private_key) == 32 || raise "#{key} is not a raw 32 byte Ed25519 private key"
     fn claims -> Signing.jwt(claims, private_key) end

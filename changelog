@@ -1,4 +1,5 @@
 * 2026-12-16 Imre Tabur <imre.tabur@mail.ee>
+- smi-jwt-create no longer prints the compiler warning "variable \"secret\" is unused" (smi-pki-key-file.exs) on every run.
 - ai no longer reads ai.profiles of the working directory: it prints only the profiles named on its command line, then default, each once. smi-build-tasklist reads ai.profiles again itself and passes its entries to ai as arguments, as before 2026-12-15 (the cmd variant its first line). ai(1) and smi-build-tasklist(1) describe it.
 
 * 2026-12-15 Imre Tabur <imre.tabur@mail.ee>

@@ -1,4 +1,4 @@
-.TH smi-postgresql-create-db-sql "1" "November 2026" "SMI Toolset" "SMI Base Command"
+.TH smi-postgresql-create-db-sql "1" "December 2026" "SMI Toolset" "SMI Base Command"
 .SH NAME
 smi-postgresql-create-db-sql \- Print the SQL that creates a PostgreSQL database with an application user and a Liquibase user
 .SH SYNOPSIS
@@ -8,7 +8,9 @@ smi-postgresql-create-db-sql \- Print the SQL that creates a PostgreSQL database
 .PP
 Prints, on standard output, the SQL that creates the database
 .IB NAME _ ENVIRONMENT
-and two users for it, each with a new random password from
+and two users for it, or one user with
+.BR SMI_DB_SINGLE_USER=true ,
+each with a new random password from
 .BR smi-password-gen (1),
 unless the password is given in the environment.
 Nothing is executed: the output is meant for
@@ -44,6 +46,18 @@ These privileges reach the tables, sequences and functions the Liquibase user cr
 through default privileges, so no grant is needed after a migration. Other roles of the server
 can not connect to the database, and functions created there are not executable by
 .B PUBLIC .
+.PP
+With
+.BR SMI_DB_SINGLE_USER=true ,
+there is only the user
+.IB ENVIRONMENT NAME ,
+which owns the database and its
+.I public
+schema, so it changes both the structure and the data. That is for software that can not work
+with two users, typically third party software that creates and migrates its own tables and is
+given one database user only. No Liquibase user is created and
+.B SMI_DB_LIQUIBASE_PASSWORD
+is not used.
 .PP
 The SQL ends with
 .BR "CREATE EXTENSION IF NOT EXISTS postgis" ,
@@ -93,6 +107,12 @@ The password of the application user. Unset or empty, a random one is generated.
 .TP
 .B SMI_DB_LIQUIBASE_PASSWORD
 The password of the Liquibase user. Unset or empty, a random one is generated.
+.TP
+.B SMI_DB_SINGLE_USER
+.B true
+for one user that owns the database instead of the application and the Liquibase user,
+.B false
+or unset for the two users. Another value is an error.
 .PP
 A given password is written into the SQL as a string literal with its single quotes doubled, so
 any character is safe.
@@ -102,7 +122,8 @@ any character is safe.
 The SQL was printed.
 .TP
 .B 1
-Wrong number of arguments, an invalid name or an unknown environment.
+Wrong number of arguments, an invalid name, an unknown environment or an invalid
+.BR SMI_DB_SINGLE_USER .
 .SH EXAMPLES
 .PP
 Look at the SQL, keep it for the passwords, and apply it:
@@ -133,6 +154,16 @@ another server:
 .RS
 .nf
 SMI_DB_APP_PASSWORD='secret from the vault' smi-postgresql-create-db-sql shop live > shop_live.sql
+.fi
+.RE
+.PP
+One user only, for third party software, here the database
+.I wiki_live
+owned by the user
+.IR livewiki :
+.RS
+.nf
+SMI_DB_SINGLE_USER=true smi-postgresql-create-db-sql wiki live > wiki_live.sql
 .fi
 .RE
 .PP

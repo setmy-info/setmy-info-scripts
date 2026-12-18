@@ -1,0 +1,27 @@
+.TH smi-sources-location "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-sources-location \- print the directory of the source code checkouts
+.SH SYNOPSIS
+.B smi-sources-location
+.SH DESCRIPTION
+.PP
+Prints \fBSMI_SOURCES_DIR\fR, or \fB~/sources\fR when it is unset or empty. It holds the
+\fBcomponents\fR, \fBconfigurations\fR and \fBsolutions\fR directories that
+\fBsmi-components-location\fR(1), \fBsmi-configurations-location\fR(1) and \fBsmi-solutions-location\fR(1)
+print, and \fBsmi-backup\fR(1) backs it up.
+.SH ENVIRONMENT
+.TP
+.B SMI_SOURCES_DIR
+Another directory instead of \fB~/sources\fR.
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-components-location (1),
+.BR smi-configurations-location (1),
+.BR smi-solutions-location (1),
+.BR smi-home-location (1)

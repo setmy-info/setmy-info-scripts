@@ -1,0 +1,28 @@
+.TH smi-solutions-location "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-solutions-location \- print the directory of the solutions checkouts
+.SH SYNOPSIS
+.B smi-solutions-location
+.RI [ MODULE_NAME ]
+.SH DESCRIPTION
+.PP
+Prints \fB$(smi-sources-location)/solutions\fR, \fB~/sources/solutions\fR by default, the directory of the
+solutions, the projects that put components together, where \fBsmi-solution-clone\fR(1) clones them.
+.PP
+With \fIMODULE_NAME\fR it prints the directory of that checkout in it,
+\fB$(smi-sources-location)/solutions/\fR\fIMODULE_NAME\fR. The name is only appended, not checked.
+.SH EXAMPLES
+.PP
+.B smi-solutions-location
+.PP
+.B cd "$(smi-solutions-location shop)"
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-sources-location (1),
+.BR smi-solution-clone (1)

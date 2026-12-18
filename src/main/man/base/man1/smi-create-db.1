@@ -1,4 +1,4 @@
-.TH smi-create-db "1" "November 2026" "SMI Toolset" "SMI Base Command"
+.TH smi-create-db "1" "December 2026" "SMI Toolset" "SMI Base Command"
 .SH NAME
 smi-create-db \- Create an empty database, on a PostgreSQL server or as H2, Derby or SQLite files, ready for Liquibase and applications
 .SH SYNOPSIS
@@ -84,6 +84,11 @@ by running the SQL of
 with
 .BR psql (1)
 as an administrator of the server, with the same privileges as described there.
+With
+.BR SMI_DB_SINGLE_USER=true ,
+only the user
+.IB ENVIRONMENT NAME
+is created, owning the database, for software that works with one user only.
 It first checks that neither the database nor the users exist. Needs
 .BR psql .
 .SH ARGUMENTS
@@ -159,6 +164,12 @@ for their meaning.
 .BR SMI_DB_APP_PASSWORD ", " SMI_DB_LIQUIBASE_PASSWORD
 The passwords of the new users, default new random ones, see
 .BR smi-postgresql-create-db-sql (1).
+.TP
+.B SMI_DB_SINGLE_USER
+.B true
+for one user, the owner of the database, instead of the application and the Liquibase user;
+default
+.BR false .
 .SH OUTPUT
 .PP
 Shell
@@ -181,7 +192,10 @@ The user that changes the structure, the one
 .B smi-liquibase
 connects as: the Liquibase user for
 .BR postgres ,
-the only user otherwise.
+the only user otherwise, also for
+.B postgres
+with
+.BR SMI_DB_SINGLE_USER=true .
 .TP
 .BR SMI_DB_APP_USER ", " SMI_DB_APP_PASSWORD
 The user of the application: the application user for
@@ -328,6 +342,13 @@ A remote server with the administrator password from the environment:
 .nf
 read -rs SMI_DB_ADMIN_PASSWORD; export SMI_DB_ADMIN_PASSWORD
 smi-create-db postgres shop SMI_DB_HOST=db.example.com SMI_DB_ADMIN_USER=admin > shop_test.env
+.fi
+.RE
+.PP
+A database of third party software that works with one user only:
+.RS
+.nf
+sudo -u postgres smi-create-db postgres wiki SMI_DB_HOST= SMI_DB_ENVIRONMENT=live SMI_DB_SINGLE_USER=true > wiki_live.env
 .fi
 .RE
 .SH FILES

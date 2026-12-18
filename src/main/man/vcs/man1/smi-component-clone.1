@@ -1,0 +1,31 @@
+.TH smi-component-clone "1" "December 2026" "SMI Toolset" "SMI Git Command"
+.SH NAME
+smi-component-clone \- clone a git repository into the components directory
+.SH SYNOPSIS
+.B smi-component-clone
+.I COMPONENT_GIT_URL
+.RI [ AS_POSSIBLE_NAME ]
+.SH DESCRIPTION
+.PP
+Creates the directory \fBsmi-components-location\fR(1) prints, \fB~/sources/components\fR by default, when it is
+missing, and runs \fBgit \-C\fR \fIDIRECTORY\fR \fBclone\fR \fICOMPONENT_GIT_URL\fR, without changing the
+working directory, so it runs from anywhere; the clone goes into \fIAS_POSSIBLE_NAME\fR when given,
+otherwise into the name git takes from the URL. It does not check the URL or the name itself; git
+does, and the exit status is the one of \fBgit clone\fR. Without a URL it prints the usage and the
+exit status is 1.
+.SH EXAMPLES
+.PP
+.B smi-component-clone git@github.com:example/shop.git
+.PP
+.B smi-component-clone git@github.com:example/shop.git shop-2
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR git-clone (1),
+.BR smi-components-location (1),
+.BR smi-sources-location (1)

@@ -138,6 +138,11 @@ check_command_output "smi-var-location" "" "/var/opt/setmy.info" || FAILED=1
 check_command_output "smi-temp-location" "" "/tmp/setmy.info" || FAILED=1
 check_command_output "smi-home-location" "" "$HOME/.setmy.info" || FAILED=1
 check_command_output "smi-home-packages-location" "" "$HOME/.setmy.info/packages" || FAILED=1
+check_command_output "smi-sources-location" "" "$HOME/sources" || FAILED=1
+check_command_output "smi-components-location" "" "$HOME/sources/components" || FAILED=1
+check_command_output "smi-configurations-location" "" "$HOME/sources/configurations" || FAILED=1
+check_command_output "smi-solutions-location" "" "$HOME/sources/solutions" || FAILED=1
+check_command_output "smi-components-location" "shop" "$HOME/sources/components/shop" || FAILED=1
 
 # SMI Gintra and other fixed locations
 check_command_output "smi-gintra-location" "" "/var/opt/setmy.info/gintra" || FAILED=1

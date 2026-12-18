@@ -68,7 +68,7 @@ backupDirectory "${HOME}/Documents"
 backupDirectory "${HOME}/Pictures"
 backupDirectory "${HOME}/Music"
 backupDirectory "${HOME}/Videos"
-backupDirectory "${HOME}/sources" --exclude=target --exclude=node_modules --exclude=.venv
+backupDirectory "$(smi-sources-location)" --exclude=target --exclude=node_modules --exclude=.venv
 backupFiles dotfiles .profile .bash_profile .bash_login .bashrc .bash_logout
 backupDirectory "${HOME}/.local/share/TelegramDesktop"
 backupDirectory "${HOME}/.config" \

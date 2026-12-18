@@ -144,6 +144,11 @@ check_command_output "smi-components-location" "" "$HOME/sources/components" || 
 check_command_output "smi-configurations-location" "" "$HOME/sources/configurations" || FAILED=1
 check_command_output "smi-solutions-location" "" "$HOME/sources/solutions" || FAILED=1
 check_command_output "smi-components-location" "shop" "$HOME/sources/components/shop" || FAILED=1
+check_command_output "smi-module-name" "https://github.com/setmy-info/setmy.info-elixir" "gh_setmy-info_setmy.info-elixir" || FAILED=1
+check_command_output "smi-module-name" "git@github.com:setmy-info/setmy.info.git" "gh_setmy-info_setmy.info" || FAILED=1
+check_command_output "smi-module-name" "https://user@bitbucket.org/ws/repo.git" "bb_ws_repo" || FAILED=1
+check_command_output "smi-module-name" "https://gitlab.com/group/subgroup/repo.git" "gl_group-subgroup_repo" || FAILED=1
+check_command_output "smi-module-name" "https://codeberg.org/owner/repo" "cb_owner_repo" || FAILED=1
 
 # SMI Gintra and other fixed locations
 check_command_output "smi-gintra-location" "" "/var/opt/setmy.info/gintra" || FAILED=1

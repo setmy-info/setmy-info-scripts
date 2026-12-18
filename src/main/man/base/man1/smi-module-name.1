@@ -1,0 +1,67 @@
+.TH smi-module-name "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-module-name \- make the source module name of a git URL
+.SH SYNOPSIS
+.B smi-module-name
+.I GIT_URL
+.SH DESCRIPTION
+.PP
+Prints \fIGITPROVIDER\fB_\fIWORKSPACE\fB_\fIMODULENAME\fR of \fIGIT_URL\fR, the name of its module file
+\fIMODULE_NAME\fB.scm\fR. It takes the https, ssh:// and scp-like git@host:owner/repository forms, with or
+without a user, a port, \fB.git\fR or a trailing /. The host gives \fIGITPROVIDER\fR: \fBbitbucket.org\fR
+\fBbb\fR, \fBcodeberg.org\fR \fBcb\fR, \fBgithub.com\fR \fBgh\fR, \fBgitlab.com\fR \fBgl\fR. The last part of the
+path is \fIMODULENAME\fR, and the parts before it are \fIWORKSPACE\fR, GitLab subgroups joined with \fB-\fR.
+.PP
+Exits 1 without \fIGIT_URL\fR or on another host, and 2 on a URL without a workspace and a repository,
+such as \fBhttps://github.com/onlyowner\fR.
+.SH FILES
+.PP
+A module file \fIMODULE_NAME\fB.scm\fR names the module by its file name. \fIMODULE_NAME\fR has three parts,
+\fIGITPROVIDER\fB_\fIWORKSPACE\fB_\fIMODULENAME\fR:
+.TP
+.I GITPROVIDER
+\fBbb\fR for Bitbucket, \fBcb\fR for Codeberg, \fBgh\fR for GitHub, \fBgl\fR for GitLab.
+.TP
+.I WORKSPACE
+The owner of the repository in the provider: the workspace in Bitbucket, the user or organization name in
+Codeberg and GitHub, the user or group name in GitLab.
+.TP
+.I MODULENAME
+The name of the git repository.
+.PP
+This command makes \fIMODULE_NAME\fR from the git URL.
+.PP
+Examples are \fBgh_setmy-info_setmy.info\fR and \fBgh_setmy-info_setmy.info-elixir\fR.
+The file holds one value per line, such as \fBgh_setmy-info_setmy.info-elixir.scm\fR:
+.PP
+.nf
+TYPE=component
+URL=https://github.com/setmy-info/setmy.info-elixir
+.fi
+.PP
+\fBTYPE\fR is \fBcomponent\fR, \fBconfiguration\fR (or \fBconfig\fR) or \fBsolution\fR. The values may be quoted;
+the files are read, never executed, so an external tool or a database export can write them.
+.SH EXAMPLES
+.PP
+.B smi-module-name https://github.com/setmy-info/setmy.info-elixir
+.PP
+prints \fBgh_setmy-info_setmy.info-elixir\fR, as \fBsmi-module-name git@github.com:setmy-info/setmy.info-elixir.git\fR does.
+.PP
+.nf
+URL=https://github.com/setmy-info/setmy.info-elixir
+printf 'TYPE=component\enURL=%s\en' "${URL}" > "$(smi-module-name "${URL}").scm"
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-module-location (1),
+.BR smi-module-url (1),
+.BR smi-module-type (1),
+.BR smi-module-clone (1),
+.BR smi-source-modules-location (1),
+.BR smi-home-source-modules-location (1)

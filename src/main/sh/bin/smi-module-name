@@ -1,0 +1,23 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+[ -n "${1}" ] || { echo "Usage: smi-module-name GIT_URL" >&2; exit 1; }
+
+LOCATION=$(printf '%s\n' "${1}" | sed -e 's|^[a-z+]*://||' -e 's|^[^@/]*@||' -e 's|:[0-9]*/|/|' -e 's|:|/|' -e 's|/*$||' -e 's|\.git$||')
+HOST=${LOCATION%%/*}
+REPOSITORY_PATH=${LOCATION#*/}
+WORKSPACE=$(printf '%s' "${REPOSITORY_PATH%/*}" | tr '/' '-')
+MODULE=${REPOSITORY_PATH##*/}
+
+case "${HOST}" in
+    bitbucket.org) PROVIDER=bb ;;
+    codeberg.org) PROVIDER=cb ;;
+    github.com) PROVIDER=gh ;;
+    gitlab.com) PROVIDER=gl ;;
+    *) echo "Unknown git provider: ${HOST}" >&2; exit 1 ;;
+esac
+
+[ "${REPOSITORY_PATH}" != "${MODULE}" ] && [ -n "${WORKSPACE}" ] && [ -n "${MODULE}" ] || { echo "No workspace and repository in: ${1}" >&2; exit 2; }
+
+echo "${PROVIDER}_${WORKSPACE}_${MODULE}"

@@ -1,0 +1,28 @@
+.TH git-clone-solution "1" "December 2026" "SMI Toolset" "SMI Git Command"
+.SH NAME
+git-clone-solution \- clone a git repository into the solutions directory
+.SH SYNOPSIS
+.B git clone-solution
+.I URL
+.RI [ NAME ]
+.SH DESCRIPTION
+.PP
+The git subcommand of \fBsmi-solution-clone\fR(1), which it runs with the same arguments: it clones
+\fIURL\fR into \fBsmi-solutions-location\fR(1), \fB~/sources/solutions\fR by default, as \fINAME\fR when
+given, from any working directory, without changing it.
+.PP
+Git runs it as a subcommand because the executable \fBgit-clone-solution\fR is in the \fBPATH\fR.
+.SH EXAMPLES
+.PP
+.B git clone-solution git@github.com:example/shop.git
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-solution-clone (1),
+.BR smi-solutions-location (1),
+.BR git-clone (1)

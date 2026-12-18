@@ -1,0 +1,37 @@
+.TH smi-module-url "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-module-url \- print the git URL of a source module
+.SH SYNOPSIS
+.B smi-module-url
+.I MODULE_NAME
+.SH DESCRIPTION
+.PP
+Prints the \fBURL\fR value of the module file \fBsmi-module-location\fR(1) finds for \fIMODULE_NAME\fR,
+without quotes. Exits 1 when the module file is missing or has no URL.
+.SH FILES
+.PP
+A module file \fIMODULE_NAME\fB.scm\fR names the module by its file name and holds one value per line:
+.PP
+.nf
+TYPE=component
+URL=https://example.com/git/module-name.git
+.fi
+.PP
+\fBTYPE\fR is \fBcomponent\fR, \fBconfiguration\fR (or \fBconfig\fR) or \fBsolution\fR. The values may be quoted;
+the files are read, never executed, so an external tool or a database export can write them.
+.SH EXAMPLES
+.PP
+.B smi-module-url shop
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-module-location (1),
+.BR smi-module-type (1),
+.BR smi-module-clone (1),
+.BR smi-source-modules-location (1),
+.BR smi-home-source-modules-location (1)

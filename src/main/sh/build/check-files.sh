@@ -138,6 +138,7 @@ check_command_output "smi-var-location" "" "/var/opt/setmy.info" || FAILED=1
 check_command_output "smi-temp-location" "" "/tmp/setmy.info" || FAILED=1
 check_command_output "smi-home-location" "" "$HOME/.setmy.info" || FAILED=1
 check_command_output "smi-home-packages-location" "" "$HOME/.setmy.info/packages" || FAILED=1
+check_command_output "smi-home-source-modules-location" "" "$HOME/.setmy.info/source-modules" || FAILED=1
 check_command_output "smi-sources-location" "" "$HOME/sources" || FAILED=1
 check_command_output "smi-components-location" "" "$HOME/sources/components" || FAILED=1
 check_command_output "smi-configurations-location" "" "$HOME/sources/configurations" || FAILED=1
@@ -155,6 +156,7 @@ check_command_output "smi-persons-location" "" "/var/opt/setmy.info/gintra/perso
 # SMI Library sub-locations
 check_command_output "smi-packages-location" "" "$CHECK_DIR/lib/packages" || FAILED=1
 check_command_output "smi-profiles-location" "" "$CHECK_DIR/lib/profiles" || FAILED=1
+check_command_output "smi-source-modules-location" "" "$CHECK_DIR/lib/source-modules" || FAILED=1
 
 # SMI Include helper
 check_command_output "smi-include" "base.sh" "$CHECK_DIR/lib/base.sh" || FAILED=1

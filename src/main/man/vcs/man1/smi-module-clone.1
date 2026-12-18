@@ -1,0 +1,47 @@
+.TH smi-module-clone "1" "December 2026" "SMI Toolset" "SMI Git Command"
+.SH NAME
+smi-module-clone \- clone a source module by its name
+.SH SYNOPSIS
+.B smi-module-clone
+.I MODULE_NAME
+.RI [ AS_POSSIBLE_NAME ]
+.SH DESCRIPTION
+.PP
+Reads \fBTYPE\fR and \fBURL\fR of \fIMODULE_NAME\fR with \fBsmi-module-type\fR(1) and \fBsmi-module-url\fR(1)
+and runs \fBsmi-component-clone\fR(1), \fBsmi-configuration-clone\fR(1) or \fBsmi-solution-clone\fR(1)
+URL \fIAS_POSSIBLE_NAME\fR, so the module is cloned into its directory of \fBsmi-components-location\fR(1),
+\fBsmi-configurations-location\fR(1) or \fBsmi-solutions-location\fR(1), named \fIMODULE_NAME\fR unless
+\fIAS_POSSIBLE_NAME\fR is given. The working directory does not change.
+Exits 1 when the module is not found, has no URL or has an unknown TYPE.
+.SH FILES
+.PP
+A module file \fIMODULE_NAME\fB.scm\fR names the module by its file name and holds one value per line:
+.PP
+.nf
+TYPE=component
+URL=https://example.com/git/module-name.git
+.fi
+.PP
+\fBTYPE\fR is \fBcomponent\fR, \fBconfiguration\fR (or \fBconfig\fR) or \fBsolution\fR. The values may be quoted;
+the files are read, never executed, so an external tool or a database export can write them.
+.SH EXAMPLES
+.PP
+.B smi-module-clone shop
+.PP
+.nf
+for MODULE in $(ls *.scm | sed 's/\e.scm$//'); do smi-module-clone "${MODULE}"; done
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-module-location (1),
+.BR smi-module-url (1),
+.BR smi-module-type (1),
+.BR smi-source-modules-location (1),
+.BR smi-home-source-modules-location (1),
+.BR smi-component-clone (1)

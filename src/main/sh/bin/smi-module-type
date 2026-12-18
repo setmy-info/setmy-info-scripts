@@ -1,0 +1,8 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+[ -n "${1}" ] || { echo "Usage: smi-module-type MODULE_NAME" >&2; exit 1; }
+
+MODULE_FILE=$(smi-module-location "${1}") || exit 1
+sed -n 's/^TYPE=//p' "${MODULE_FILE}" | tr -d "\"'\r" | head -n 1 | grep .

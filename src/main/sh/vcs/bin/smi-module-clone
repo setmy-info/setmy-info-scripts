@@ -1,0 +1,18 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -e
+
+[ -n "${1}" ] || { echo "Usage: smi-module-clone MODULE_NAME [AS_POSSIBLE_NAME]" >&2; exit 1; }
+
+TYPE=$(smi-module-type "${1}")
+URL=$(smi-module-url "${1}")
+
+case "${TYPE}" in
+    config) TYPE=configuration ;;
+    component|configuration|solution) ;;
+    *) echo "Unknown module type: ${TYPE}" >&2; exit 1 ;;
+esac
+
+exec "smi-${TYPE}-clone" "${URL}" "${2:-${1}}"

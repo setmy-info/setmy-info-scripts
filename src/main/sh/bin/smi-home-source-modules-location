@@ -1,0 +1,5 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+echo "${SMI_HOME_SOURCE_MODULES_DIR:-$(smi-home-location)/source-modules}"

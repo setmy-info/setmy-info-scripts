@@ -10,18 +10,32 @@ Prints the \fBTYPE\fR value of the module file \fBsmi-module-location\fR(1) find
 without quotes. Exits 1 when the module file is missing or has no TYPE.
 .SH FILES
 .PP
-A module file \fIMODULE_NAME\fB.scm\fR names the module by its file name and holds one value per line:
+A module file \fIMODULE_NAME\fB.scm\fR names the module by its file name. \fIMODULE_NAME\fR has three parts,
+\fIGITPROVIDER\fB_\fIWORKSPACE\fB_\fIMODULENAME\fR:
+.TP
+.I GITPROVIDER
+\fBbb\fR for Bitbucket, \fBcb\fR for Codeberg, \fBgh\fR for GitHub, \fBgl\fR for GitLab.
+.TP
+.I WORKSPACE
+The owner of the repository in the provider: the workspace in Bitbucket, the user or organization name in
+Codeberg and GitHub, the user or group name in GitLab.
+.TP
+.I MODULENAME
+The name of the git repository.
+.PP
+Examples are \fBgh_setmy-info_setmy.info\fR and \fBgh_setmy-info_setmy.info-elixir\fR.
+The file holds one value per line, such as \fBgh_setmy-info_setmy.info-elixir.scm\fR:
 .PP
 .nf
 TYPE=component
-URL=https://example.com/git/module-name.git
+URL=https://github.com/setmy-info/setmy.info-elixir
 .fi
 .PP
 \fBTYPE\fR is \fBcomponent\fR, \fBconfiguration\fR (or \fBconfig\fR) or \fBsolution\fR. The values may be quoted;
 the files are read, never executed, so an external tool or a database export can write them.
 .SH EXAMPLES
 .PP
-.B smi-module-type shop
+.B smi-module-type gh_setmy-info_setmy.info-elixir
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

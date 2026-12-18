@@ -12,6 +12,6 @@ argo_download_func() {
 
 argo_install_func() {
     sudo mkdir -p /opt/${ARGOCLI_NAME}/bin
-    sudo cp ${HOME_PACKAGES_DIR}/${ARGOCLI_DIR_NAME} /opt/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME}
+    gzip -dc ${HOME_PACKAGES_DIR}/${ARGOCLI_GZ_FILE_NAME} | sudo tee /opt/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME} > /dev/null
     sudo chmod +x /opt/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME}
 }

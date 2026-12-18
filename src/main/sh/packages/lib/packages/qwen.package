@@ -1,0 +1,13 @@
+QWEN_NAME=qwen
+QWEN_INSTALL_SCRIPT_NAME=${QWEN_NAME}-install.sh
+QWEN_INSTALL_SCRIPT_URL=https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh
+
+# https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh
+
+qwen_download_func() {
+    smi-download ${QWEN_INSTALL_SCRIPT_URL} ${HOME_PACKAGES_DIR}/${QWEN_INSTALL_SCRIPT_NAME}
+}
+
+qwen_install_func() {
+    bash ${HOME_PACKAGES_DIR}/${QWEN_INSTALL_SCRIPT_NAME}
+}

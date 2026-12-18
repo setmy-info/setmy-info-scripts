@@ -1,3 +1,6 @@
+* 2026-12-18 Imre Tabur <imre.tabur@mail.ee>
+- New qwen package, the Qwen Code CLI of Alibaba, built the same way as claude and cursor: it downloads https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh as qwen-install.sh and runs it with bash. smi-download-package(1) and smi-install-package(1) list it. The URL was not checked: from the build machine the domain answered with a certificate of a Whalebone Sinkhole CA, the DNS filter of the network blocking it.
+
 * 2026-12-16 Imre Tabur <imre.tabur@mail.ee>
 - smi-jwt-create no longer prints the compiler warning "variable \"secret\" is unused" (smi-pki-key-file.exs) on every run.
 - ai no longer reads ai.profiles of the working directory: it prints only the profiles named on its command line, then default, each once. smi-build-tasklist reads ai.profiles again itself and passes its entries to ai as arguments, as before 2026-12-15 (the cmd variant its first line). ai(1) and smi-build-tasklist(1) describe it.

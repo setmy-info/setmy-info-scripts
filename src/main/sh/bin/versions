@@ -19,6 +19,10 @@ go version
 echo ######################
 julia --version
 echo ######################
+lean --version
+echo ######################
+lake --version
+echo ######################
 janet --version
 echo ######################
 mise --version

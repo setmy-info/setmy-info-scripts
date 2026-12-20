@@ -1908,6 +1908,28 @@ class NinjaDriverExecute extends DriverExecuteBase implements DriverExecute, Nam
     }
 }
 
+class LeanDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.zip
+        // releases/latest is the release labelled Latest, the -rc pre-releases are left out.
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name.startsWith("lean-") && it.name.endsWith("-linux.zip") }
+        if (!asset) throw new RuntimeException("No lean linux zip found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/leanprover/lean4/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "lean"
+    }
+}
+
 class LFEDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2194,6 +2216,7 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new DerbyDriverExecute(), rulesRegister)
     fillWithRules(new SqliteJdbcDriverExecute(), rulesRegister)
     fillWithRules(new TorBrowserDriverExecute(), rulesRegister)
+    fillWithRules(new LeanDriverExecute(), rulesRegister)
     fillWithRules(new LFEDriverExecute(), rulesRegister)
     fillWithRules(new ZookeeperDriverExecute(), rulesRegister)
     fillWithRules(new TelegramDriverExecute(), rulesRegister)

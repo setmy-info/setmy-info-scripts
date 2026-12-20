@@ -1,0 +1,16 @@
+LEAN_NAME=lean
+LEAN_VERSION=4.37.1
+LEAN_DIR_NAME=${LEAN_NAME}-${LEAN_VERSION}-linux
+LEAN_ZIP_FILE_NAME=${LEAN_DIR_NAME}.zip
+LEAN_ZIP_FILE_URL=https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/${LEAN_ZIP_FILE_NAME}
+
+# https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.zip
+
+lean_download_func() {
+    smi-download ${LEAN_ZIP_FILE_URL} ${HOME_PACKAGES_DIR}/${LEAN_ZIP_FILE_NAME}
+}
+
+lean_install_func() {
+    sudo unzip -o ${HOME_PACKAGES_DIR}/${LEAN_ZIP_FILE_NAME} -d /opt
+    makeOptLink /opt/${LEAN_NAME} /opt/${LEAN_DIR_NAME}
+}

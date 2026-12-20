@@ -1,0 +1,22 @@
+ELAN_NAME=elan
+ELAN_VERSION=4.5.0
+ELAN_DIR_NAME=${ELAN_NAME}-${ELAN_VERSION}
+ELAN_TAR_GZ_FILE_NAME=${ELAN_NAME}-x86_64-unknown-linux-gnu.tar.gz
+ELAN_TAR_GZ_FILE_URL=https://github.com/leanprover/elan/releases/download/v${ELAN_VERSION}/${ELAN_TAR_GZ_FILE_NAME}
+ELAN_VERSIONED_FILE_NAME=${ELAN_DIR_NAME}-x86_64-unknown-linux-gnu.tar.gz
+
+# https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+
+elan_download_func() {
+    smi-download ${ELAN_TAR_GZ_FILE_URL} ${HOME_PACKAGES_DIR}/${ELAN_VERSIONED_FILE_NAME}
+}
+
+elan_install_func() {
+    sudo mkdir -p /opt/${ELAN_DIR_NAME}/bin
+    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${ELAN_VERSIONED_FILE_NAME} -C /opt/${ELAN_DIR_NAME}/bin
+    sudo mv -f /opt/${ELAN_DIR_NAME}/bin/elan-init /opt/${ELAN_DIR_NAME}/bin/${ELAN_NAME}
+    for ELAN_TOOL in lean leanpkg leanchecker leanc leanmake lake lean-beam lean-beam-mcp; do
+        sudo ln -sf ${ELAN_NAME} /opt/${ELAN_DIR_NAME}/bin/${ELAN_TOOL}
+    done
+    makeOptLink /opt/${ELAN_NAME} /opt/${ELAN_DIR_NAME}
+}

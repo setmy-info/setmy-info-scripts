@@ -1,6 +1,9 @@
 * 2026-12-20 Imre Tabur <imre.tabur@mail.ee>
 - New lean package, the Lean 4 programming language and theorem prover, 4.37.1: it downloads lean-4.37.1-linux.zip of the GitHub release, unpacks it into /opt/lean-4.37.1-linux and links /opt/lean to it. smi-download-package(1) and smi-install-package(1) list it.
 - New lean profile, also loaded by latest: LEAN_HOME=/opt/lean and /opt/lean/bin at the end of PATH, for lean and lake. It is appended and not put in front as in the other profiles, so a clang or linker bundled with Lean never hides the installed one. versions prints the lean and lake versions, and smi-profiles-location(1) lists the profile.
+- New elan package, the Lean version manager, 4.5.0: the tar.gz of the GitHub release, saved with the version in its name, holds one binary, elan-init, which acts by the name it is started with, so it is installed as /opt/elan-4.5.0/bin/elan with links to it for lean, lake and the other Lean tools, and /opt/elan links to the directory. elan downloads Lean versions per user into ~/.elan. elan self update does not work with this install; upgrade the package instead. smi-download-package(1) and smi-install-package(1) list it.
+- New elan profile, also loaded by latest after lean: /opt/elan/bin at the end of PATH. term elan runs the Lean version the lean-toolchain file of a project names; in latest lean and lake stay those of /opt/lean and elan is there as a command. versions prints the elan version, and smi-profiles-location(1) lists the profile.
+- The versions spider has an elan rule, the Linux x86_64 tar.gz of releases/latest of leanprover/elan. smi-versions-spider(1) lists it.
 - The versions spider has a lean rule: it reads releases/latest of leanprover/lean4 from the GitHub API, the release labelled Latest, so pre-releases such as v4.38.0-rc2 are never reported, and prints its Linux x86_64 zip. smi-versions-spider(1) lists it.
 
 * 2026-12-18 Imre Tabur <imre.tabur@mail.ee>

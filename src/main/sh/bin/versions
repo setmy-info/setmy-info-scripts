@@ -23,6 +23,8 @@ lean --version
 echo ######################
 lake --version
 echo ######################
+elan --version
+echo ######################
 janet --version
 echo ######################
 mise --version

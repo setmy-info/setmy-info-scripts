@@ -1930,6 +1930,27 @@ class LeanDriverExecute extends DriverExecuteBase implements DriverExecute, Name
     }
 }
 
+class ElanDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name == "elan-x86_64-unknown-linux-gnu.tar.gz" }
+        if (!asset) throw new RuntimeException("No elan linux x86_64 tar.gz found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/leanprover/elan/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "elan"
+    }
+}
+
 class LFEDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2217,6 +2238,7 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new SqliteJdbcDriverExecute(), rulesRegister)
     fillWithRules(new TorBrowserDriverExecute(), rulesRegister)
     fillWithRules(new LeanDriverExecute(), rulesRegister)
+    fillWithRules(new ElanDriverExecute(), rulesRegister)
     fillWithRules(new LFEDriverExecute(), rulesRegister)
     fillWithRules(new ZookeeperDriverExecute(), rulesRegister)
     fillWithRules(new TelegramDriverExecute(), rulesRegister)

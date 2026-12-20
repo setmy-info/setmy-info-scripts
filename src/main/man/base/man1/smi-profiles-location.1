@@ -93,6 +93,14 @@ Lean 4 programming language and theorem prover; puts
 .I /opt/lean/bin
 at the end of PATH, so a compiler or linker Lean brings along never hides the installed one.
 .TP
+.B elan
+Lean version manager; puts
+.I /opt/elan/bin
+at the end of PATH. Its \fBlean\fR and \fBlake\fR run the version the \fIlean-toolchain\fR file of a project names.
+With the \fBlean\fR profile loaded before it, as in \fBlatest\fR, those of
+.I /opt/lean
+run instead.
+.TP
 .B node, node8, node8.11, node9, node10, node11, node12, node16
 Node.js JavaScript runtime — default and versioned variants.
 .TP

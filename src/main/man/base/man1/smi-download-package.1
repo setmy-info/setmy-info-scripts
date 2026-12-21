@@ -415,6 +415,34 @@ command under
 being a link to
 .IR /opt/git-flow-next-VERSION .
 .TP
+.B gh
+GitHub CLI, from the GitHub release tar.gz, unpacked to
+.IR /opt/gh_VERSION_linux_amd64 ,
+.I /opt/gh
+being a link to it; its man pages are in
+.IR share/man .
+.TP
+.B glab
+GitLab CLI, from the GitLab release tar.gz, unpacked to
+.IR /opt/glab-VERSION ,
+.I /opt/glab
+being a link to it.
+.TP
+.B bb-cli
+Bitbucket CLI, the
+.B bb
+command, a PHP script of the GitHub release; it needs PHP 7 or newer. Installed as
+.IR /opt/bb-cli-VERSION/bin/bb ,
+.I /opt/bb-cli
+being a link to the directory.
+.TP
+.B gwscli
+Google Workspace CLI, the unversioned latest build of dl.google.com with its README.md and NOTICES.txt; each
+download fetches them again. Installs
+.I /opt/gwscli/bin/gwscli
+and the two documents in
+.IR /opt/gwscli .
+.TP
 .B mitmproxy
 Interactive HTTPS proxy for debugging.
 .TP

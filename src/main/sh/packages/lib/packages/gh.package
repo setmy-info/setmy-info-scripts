@@ -1,0 +1,16 @@
+GH_NAME=gh
+GH_VERSION=2.108.0
+GH_DIR_NAME=${GH_NAME}_${GH_VERSION}_linux_amd64
+GH_TAR_GZ_FILE_NAME=${GH_DIR_NAME}.tar.gz
+GH_TAR_GZ_FILE_URL=https://github.com/cli/cli/releases/download/v${GH_VERSION}/${GH_TAR_GZ_FILE_NAME}
+
+# https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz
+
+gh_download_func() {
+    smi-download ${GH_TAR_GZ_FILE_URL} ${HOME_PACKAGES_DIR}/${GH_TAR_GZ_FILE_NAME}
+}
+
+gh_install_func() {
+    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${GH_TAR_GZ_FILE_NAME} -C /opt
+    makeOptLink /opt/${GH_NAME} /opt/${GH_DIR_NAME}
+}

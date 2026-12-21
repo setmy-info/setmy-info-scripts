@@ -1,0 +1,18 @@
+BB_CLI_NAME=bb-cli
+BB_CLI_VERSION=1.4.1
+BB_CLI_DIR_NAME=${BB_CLI_NAME}-${BB_CLI_VERSION}
+BB_CLI_FILE_NAME=${BB_CLI_DIR_NAME}-bb
+BB_CLI_FILE_URL=https://github.com/bb-cli/bb-cli/releases/download/${BB_CLI_VERSION}/bb
+
+# https://github.com/bb-cli/bb-cli/releases/download/1.4.1/bb
+
+bb_cli_download_func() {
+    smi-download ${BB_CLI_FILE_URL} ${HOME_PACKAGES_DIR}/${BB_CLI_FILE_NAME}
+}
+
+bb_cli_install_func() {
+    sudo mkdir -p /opt/${BB_CLI_DIR_NAME}/bin
+    sudo cp ${HOME_PACKAGES_DIR}/${BB_CLI_FILE_NAME} /opt/${BB_CLI_DIR_NAME}/bin/bb
+    sudo chmod +x /opt/${BB_CLI_DIR_NAME}/bin/bb
+    makeOptLink /opt/${BB_CLI_NAME} /opt/${BB_CLI_DIR_NAME}
+}

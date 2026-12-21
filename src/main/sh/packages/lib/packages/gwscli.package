@@ -1,0 +1,19 @@
+GWSCLI_NAME=gwscli
+GWSCLI_URL=https://dl.google.com/workspace-cli
+GWSCLI_DOWNLOAD_DIR=${HOME_PACKAGES_DIR}/${GWSCLI_NAME}
+
+# https://dl.google.com/workspace-cli/linux/gwscli
+
+gwscli_download_func() {
+    rm -f ${GWSCLI_DOWNLOAD_DIR}/${GWSCLI_NAME} ${GWSCLI_DOWNLOAD_DIR}/README.md ${GWSCLI_DOWNLOAD_DIR}/NOTICES.txt
+    smi-download ${GWSCLI_URL}/linux/${GWSCLI_NAME} ${GWSCLI_DOWNLOAD_DIR}/${GWSCLI_NAME}
+    smi-download ${GWSCLI_URL}/README.md ${GWSCLI_DOWNLOAD_DIR}/README.md
+    smi-download ${GWSCLI_URL}/NOTICES.txt ${GWSCLI_DOWNLOAD_DIR}/NOTICES.txt
+}
+
+gwscli_install_func() {
+    sudo mkdir -p /opt/${GWSCLI_NAME}/bin
+    sudo cp ${GWSCLI_DOWNLOAD_DIR}/${GWSCLI_NAME} /opt/${GWSCLI_NAME}/bin/${GWSCLI_NAME}
+    sudo chmod +x /opt/${GWSCLI_NAME}/bin/${GWSCLI_NAME}
+    sudo cp ${GWSCLI_DOWNLOAD_DIR}/README.md ${GWSCLI_DOWNLOAD_DIR}/NOTICES.txt /opt/${GWSCLI_NAME}
+}

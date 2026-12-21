@@ -31,6 +31,10 @@ mise --version
 echo ######################
 git flow version
 echo ######################
+gh --version
+echo ######################
+glab --version
+echo ######################
 sbcl --version
 echo ######################
 bazel version

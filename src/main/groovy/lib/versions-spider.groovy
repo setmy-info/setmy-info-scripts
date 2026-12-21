@@ -1951,6 +1951,69 @@ class ElanDriverExecute extends DriverExecuteBase implements DriverExecute, Name
     }
 }
 
+class GhDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name.startsWith("gh_") && it.name.endsWith("_linux_amd64.tar.gz") }
+        if (!asset) throw new RuntimeException("No gh linux amd64 tar.gz found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/cli/cli/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "gh"
+    }
+}
+
+class GlabDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_linux_amd64.tar.gz
+        // permalink/latest is the newest release that is not an upcoming one; GitLab answers it with a redirect.
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def version = json.tag_name.replaceAll(/^v/, '')
+        println "https://gitlab.com/gitlab-org/cli/-/releases/v${version}/downloads/glab_${version}_linux_amd64.tar.gz"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases/permalink/latest"
+    }
+
+    @Override
+    String getName() {
+        return "glab"
+    }
+}
+
+class BbCliDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/bb-cli/bb-cli/releases/download/1.4.1/bb
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name == "bb" }
+        if (!asset) throw new RuntimeException("No bb found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/bb-cli/bb-cli/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "bb-cli"
+    }
+}
+
 class LFEDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2239,6 +2302,9 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new TorBrowserDriverExecute(), rulesRegister)
     fillWithRules(new LeanDriverExecute(), rulesRegister)
     fillWithRules(new ElanDriverExecute(), rulesRegister)
+    fillWithRules(new GhDriverExecute(), rulesRegister)
+    fillWithRules(new GlabDriverExecute(), rulesRegister)
+    fillWithRules(new BbCliDriverExecute(), rulesRegister)
     fillWithRules(new LFEDriverExecute(), rulesRegister)
     fillWithRules(new ZookeeperDriverExecute(), rulesRegister)
     fillWithRules(new TelegramDriverExecute(), rulesRegister)

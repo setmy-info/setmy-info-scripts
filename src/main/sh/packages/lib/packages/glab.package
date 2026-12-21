@@ -1,0 +1,17 @@
+GLAB_NAME=glab
+GLAB_VERSION=1.140.0
+GLAB_DIR_NAME=${GLAB_NAME}-${GLAB_VERSION}
+GLAB_TAR_GZ_FILE_NAME=${GLAB_NAME}_${GLAB_VERSION}_linux_amd64.tar.gz
+GLAB_TAR_GZ_FILE_URL=https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/${GLAB_TAR_GZ_FILE_NAME}
+
+# https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_linux_amd64.tar.gz
+
+glab_download_func() {
+    smi-download ${GLAB_TAR_GZ_FILE_URL} ${HOME_PACKAGES_DIR}/${GLAB_TAR_GZ_FILE_NAME}
+}
+
+glab_install_func() {
+    sudo mkdir -p /opt/${GLAB_DIR_NAME}
+    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${GLAB_TAR_GZ_FILE_NAME} -C /opt/${GLAB_DIR_NAME}
+    makeOptLink /opt/${GLAB_NAME} /opt/${GLAB_DIR_NAME}
+}

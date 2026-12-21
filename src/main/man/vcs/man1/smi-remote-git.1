@@ -115,6 +115,81 @@ stay behind, and so do Git LFS objects. When the push fails, the new repository 
 .PP
 0 on success; 1 on a usage error, a missing token, a source that can not be cloned, an API error, whose HTTP
 status and answer are printed, or a failed push.
+.SH "GITHUB SETUP"
+.PP
+A step by step guide to create repositories in the organization \fBsetmy\-info\fR; replace it with any other.
+.SS "1. Create a token"
+.PP
+A fine grained token is the safer one: it reaches the repositories of one owner only.
+.IP 1. 4
+\fBgithub.com\fR \(-> own avatar, top right \(-> \fBSettings\fR \(-> \fBDeveloper settings\fR, at the bottom of the left
+menu \(-> \fBPersonal access tokens\fR \(-> \fBFine\-grained tokens\fR \(-> \fBGenerate new token\fR, or directly
+\fBhttps://github.com/settings/personal\-access\-tokens/new\fR.
+.IP 2. 4
+\fBToken name\fR, such as \fBsmi\-remote\-git\fR, and an \fBExpiration\fR.
+.IP 3. 4
+\fBResource owner\fR: the organization \fBsetmy\-info\fR, not the own user. When the organization is not in the list,
+it does not allow fine grained tokens yet; see step 2.
+.IP 4. 4
+\fBRepository access\fR: \fBAll repositories\fR, as the repository to create does not exist yet.
+.IP 5. 4
+\fBPermissions\fR \(-> \fBRepository permissions\fR: \fBAdministration\fR, \fBContents\fR and \fBWorkflows\fR
+\fBRead and write\fR; \fBMetadata\fR read is added by itself. Workflows is needed for a copy of a repository
+with \fI.github/workflows\fR files only.
+.IP 6. 4
+\fBGenerate token\fR, and copy it at once: GitHub shows it only once.
+.PP
+A classic token instead: \fBDeveloper settings\fR \(-> \fBTokens (classic)\fR \(-> \fBGenerate new token (classic)\fR with
+the scopes \fBrepo\fR and \fBworkflow\fR. It reaches every repository of the user and of all of the user's organizations.
+.SS "2. Allow the token in the organization"
+.PP
+Needed once, by an owner of the organization: \fBgithub.com/setmy\-info\fR \(-> \fBSettings\fR \(-> \fBPersonal access
+tokens\fR, under Third\-party Access, \(-> allow access via fine grained personal access tokens. When approval is
+required, approve the token under \fBPending requests\fR. With SAML single sign\-on, the token is authorized on the
+token list of the user with \fBConfigure SSO\fR \(-> \fBAuthorize\fR. Members who are not owners need repository creation
+allowed in \fBSettings\fR \(-> \fBMember privileges\fR.
+.SS "3. Install"
+.PP
+\fBsmi\-remote\-git\fR is in the vcs group of the toolset; it needs \fBcurl\fR, \fBgit\fR 2.31 or newer and \fBbase64\fR.
+Build and install the toolset, or run it from the sources as \fBsh src/main/sh/vcs/bin/smi\-remote\-git\fR.
+.SS "4. Use the token"
+.PP
+Read it without showing it on the screen or leaving it in the shell history:
+.IP
+.nf
+printf 'GitHub token: '; stty -echo; read -r GITHUB_TOKEN; stty echo; echo
+export GITHUB_TOKEN
+.fi
+.PP
+Check it; this prints the login of the user:
+.IP
+.nf
+printf 'header = "Authorization: Bearer %s"\en' "${GITHUB_TOKEN}" | curl -sK - https://api.github.com/user | grep '"login"'
+.fi
+.PP
+Copy a repository of the organization into a new one of the organization, and clone it into the components
+directory with the ssh key of the user:
+.IP
+.nf
+smi-remote-git -u https://github.com/setmy-info/stealer-test-a setmy-info/test-stealer-test-a
+smi-component-clone "$(smi-remote-git -s -u https://github.com/setmy-info/stealer-test-a setmy-info/test-stealer-test-a2)"
+.fi
+.PP
+The last line printed is the URL of the new repository. A name that exists already is answered with
+HTTP 422 "name already exists".
+.SS "5. Check and clean up"
+.PP
+Open \fBhttps://github.com/setmy\-info/test\-stealer\-test\-a\fR and check its branches, tags and default branch.
+A test repository is deleted on GitHub: the repository \(-> \fBSettings\fR \(-> \fBDanger Zone\fR \(-> \fBDelete this
+repository\fR; the token can not delete it, by intent. When done, \fBunset GITHUB_TOKEN\fR, and revoke the token on
+the token list when it is not needed any more.
+.SS "Whose token it is"
+.PP
+A personal access token always belongs to the user who created it, also with the organization as its resource owner:
+everything is done as that user, it stops working in the organization when the user leaves it, and the
+organization owners can see and revoke it. The resource owner only limits what the token reaches. A token of the
+organization itself, not bound to a person, is a GitHub App installed in the organization; \fBsmi\-remote\-git\fR
+does not make App tokens, but takes one made otherwise in \fBGITHUB_TOKEN\fR.
 .SH EXAMPLES
 .PP
 The examples use GitHub, the default provider, with a token of the user \fBKrabi\fR, who is a member of the

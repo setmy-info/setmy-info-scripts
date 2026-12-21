@@ -1,0 +1,181 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+usage() {
+    echo "Usage: smi-remote-git [-p gh|gl|bb|gi|fg|cb] [-v private|public] [-o OWNER] [-u SOURCE_GIT_URL] [-H HOST_URL] [-d DESCRIPTION] [-i] [-s] [[OWNER/]NEW_NAME]" >&2
+    exit 1
+}
+
+fail() {
+    echo "smi-remote-git: ${*}" >&2
+    exit 1
+}
+
+PROVIDER=gh
+VISIBILITY=private
+OWNER=${SMI_REMOTE_GIT_OWNER:-}
+SOURCE_URL=
+HOST=
+DESCRIPTION=
+INIT=false
+SSH=false
+while getopts p:v:o:u:H:d:is OPTION; do
+    case "${OPTION}" in
+        p) PROVIDER=${OPTARG} ;;
+        v) VISIBILITY=${OPTARG} ;;
+        o) OWNER=${OPTARG} ;;
+        u) SOURCE_URL=${OPTARG} ;;
+        H) HOST=${OPTARG%/} ;;
+        d) DESCRIPTION=${OPTARG} ;;
+        i) INIT=true ;;
+        s) SSH=true ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "$#" -le 1 ] || usage
+
+NAME=${1:-}
+case "${NAME}" in
+    /*) usage ;;
+    */*) OWNER=${NAME%/*}; NAME=${NAME##*/} ;;
+esac
+if [ -z "${NAME}" ] && [ -n "${SOURCE_URL}" ]; then
+    NAME=${SOURCE_URL%/}
+    NAME=${NAME%.git}
+    NAME=${NAME##*/}
+    NAME=${NAME##*:}
+fi
+[ -n "${NAME}" ] || usage
+case "${NAME}" in *[!A-Za-z0-9._-]*|.*) fail "Invalid repository name: ${NAME}" ;; esac
+case "${VISIBILITY}" in private) PRIVATE=true ;; public) PRIVATE=false ;; *) usage ;; esac
+[ "${INIT}" = false ] || [ -z "${SOURCE_URL}" ] || fail "-i and -u exclude each other"
+
+case "${PROVIDER}" in
+    gh)
+        TOKEN=${GITHUB_TOKEN:-${GH_TOKEN:-}}
+        [ -n "${TOKEN}" ] || fail "GITHUB_TOKEN is not set"
+        HOST=${HOST:-https://github.com}
+        API=${GITHUB_API_URL:-https://api.github.com}
+        CURL_CONFIG="header = \"Authorization: Bearer ${TOKEN}\"
+header = \"Accept: application/vnd.github+json\"
+header = \"X-GitHub-Api-Version: 2022-11-28\""
+        GIT_USER=x-access-token
+        ;;
+    gl)
+        TOKEN=${GITLAB_TOKEN:-}
+        [ -n "${TOKEN}" ] || fail "GITLAB_TOKEN is not set"
+        HOST=${HOST:-${GITLAB_HOST:-https://gitlab.com}}
+        API=${HOST}/api/v4
+        CURL_CONFIG="header = \"PRIVATE-TOKEN: ${TOKEN}\""
+        GIT_USER=oauth2
+        ;;
+    bb)
+        TOKEN=${BITBUCKET_API_TOKEN:-}
+        [ -n "${TOKEN}" ] && [ -n "${BITBUCKET_EMAIL:-}" ] || fail "BITBUCKET_EMAIL and BITBUCKET_API_TOKEN must be set"
+        HOST=https://bitbucket.org
+        API=https://api.bitbucket.org/2.0
+        CURL_CONFIG="user = \"${BITBUCKET_EMAIL}:${TOKEN}\""
+        GIT_USER=x-bitbucket-api-token-auth
+        OWNER=${OWNER:-${BITBUCKET_WORKSPACE:-}}
+        [ -n "${OWNER}" ] || fail "Bitbucket needs the workspace: -o WORKSPACE or BITBUCKET_WORKSPACE"
+        NAME=$(printf '%s' "${NAME}" | tr 'A-Z' 'a-z')
+        ;;
+    gi|fg|cb)
+        case "${PROVIDER}" in
+            gi) TOKEN=${GITEA_TOKEN:-}; HOST=${HOST:-${GITEA_HOST:-https://gitea.com}}; TOKEN_NAME=GITEA_TOKEN ;;
+            fg) TOKEN=${FORGEJO_TOKEN:-}; HOST=${HOST:-${FORGEJO_HOST:-}}; TOKEN_NAME=FORGEJO_TOKEN ;;
+            cb) TOKEN=${CODEBERG_TOKEN:-}; HOST=${HOST:-https://codeberg.org}; TOKEN_NAME=CODEBERG_TOKEN ;;
+        esac
+        [ -n "${TOKEN}" ] || fail "${TOKEN_NAME} is not set"
+        [ -n "${HOST}" ] || fail "Forgejo needs the host: -H HOST_URL or FORGEJO_HOST"
+        API=${HOST}/api/v1
+        CURL_CONFIG="header = \"Authorization: token ${TOKEN}\""
+        ;;
+    *) usage ;;
+esac
+HOST=${HOST%/}
+
+WORK_DIR=$(mktemp -d) || exit 1
+trap 'rm -rf "${WORK_DIR}"' EXIT
+trap 'exit 1' HUP INT TERM
+
+api() {
+    METHOD=${1}
+    URL=${API}${2}
+    shift 2
+    CODE=$(printf '%s\n' "${CURL_CONFIG}" | curl -sS -K - -X "${METHOD}" -H "Content-Type: application/json" -o "${WORK_DIR}/response" -w '%{http_code}' "$@" "${URL}") || fail "${METHOD} ${URL} failed"
+    case "${CODE}" in
+        2??) ;;
+        *) echo "smi-remote-git: ${METHOD} ${URL}: HTTP ${CODE}" >&2; cat "${WORK_DIR}/response" >&2; echo >&2; exit 1 ;;
+    esac
+}
+
+json_value() {
+    tr ',{}' '\n\n\n' < "${WORK_DIR}/response" | sed -n "s/^[[:space:]]*\"${1}\":[[:space:]]*\"\{0,1\}\([^\"]*\)\"\{0,1\}[[:space:]]*\$/\1/p" | head -n 1
+}
+
+json_string() {
+    printf '%s' "${1}" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+lower() {
+    printf '%s' "${1}" | tr 'A-Z' 'a-z'
+}
+
+case "${PROVIDER}" in
+    gh|gi|fg|cb) api GET /user; LOGIN=$(json_value login) ;;
+    gl) api GET /user; LOGIN=$(json_value username) ;;
+esac
+[ "${PROVIDER}" = bb ] || [ -n "${LOGIN}" ] || fail "Could not read the user of the token"
+OWNER=${OWNER:-${LOGIN:-}}
+GIT_USER=${GIT_USER:-${LOGIN:-}}
+
+if [ -n "${SOURCE_URL}" ]; then
+    export GIT_TERMINAL_PROMPT=0
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0="http.${HOST}/.extraHeader"
+    export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf '%s:%s' "${GIT_USER}" "${TOKEN}" | base64 | tr -d '\n')"
+    git clone --bare "${SOURCE_URL}" "${WORK_DIR}/source.git" >&2 || fail "Could not clone ${SOURCE_URL}"
+fi
+
+DESCRIPTION_JSON=$(json_string "${DESCRIPTION}")
+echo "Creating ${VISIBILITY} repository ${OWNER}/${NAME} in ${HOST}" >&2
+case "${PROVIDER}" in
+    gh|gi|fg|cb)
+        if [ "$(lower "${OWNER}")" = "$(lower "${LOGIN}")" ]; then CREATE_PATH=/user/repos; else CREATE_PATH=/orgs/${OWNER}/repos; fi
+        api POST "${CREATE_PATH}" --data "{\"name\":\"${NAME}\",\"private\":${PRIVATE},\"description\":\"${DESCRIPTION_JSON}\",\"auto_init\":${INIT}}"
+        ;;
+    gl)
+        NAMESPACE=
+        if [ "$(lower "${OWNER}")" != "$(lower "${LOGIN}")" ]; then
+            api GET "/namespaces/$(printf '%s' "${OWNER}" | sed 's|/|%2F|g')"
+            NAMESPACE=",\"namespace_id\":$(json_value id)"
+        fi
+        api POST /projects --data "{\"name\":\"${NAME}\",\"path\":\"${NAME}\",\"visibility\":\"${VISIBILITY}\",\"description\":\"${DESCRIPTION_JSON}\",\"initialize_with_readme\":${INIT}${NAMESPACE}}"
+        ;;
+    bb)
+        PROJECT=
+        [ -z "${BITBUCKET_PROJECT:-}" ] || PROJECT=",\"project\":{\"key\":\"${BITBUCKET_PROJECT}\"}"
+        api POST "/repositories/${OWNER}/${NAME}" --data "{\"scm\":\"git\",\"is_private\":${PRIVATE},\"description\":\"${DESCRIPTION_JSON}\"${PROJECT}}"
+        ;;
+esac
+
+HTTPS_URL=${HOST}/${OWNER}/${NAME}.git
+if [ "${SSH}" = true ]; then GIT_URL=git@${HOST#*://}:${OWNER}/${NAME}.git; else GIT_URL=${HTTPS_URL}; fi
+
+if [ -n "${SOURCE_URL}" ]; then
+    git -C "${WORK_DIR}/source.git" push --mirror "${GIT_URL}" >&2 || fail "Could not push to ${GIT_URL}"
+    BRANCH=$(git -C "${WORK_DIR}/source.git" symbolic-ref --short HEAD 2>/dev/null)
+    if [ -n "${BRANCH}" ] && git -C "${WORK_DIR}/source.git" rev-parse -q --verify "refs/heads/${BRANCH}" > /dev/null; then
+        echo "Default branch: ${BRANCH}" >&2
+        case "${PROVIDER}" in
+            gh|gi|fg|cb) api PATCH "/repos/${OWNER}/${NAME}" --data "{\"default_branch\":\"${BRANCH}\"}" ;;
+            gl) api PUT "/projects/$(printf '%s' "${OWNER}/${NAME}" | sed 's|/|%2F|g')" --data "{\"default_branch\":\"${BRANCH}\"}" ;;
+            bb) api PUT "/repositories/${OWNER}/${NAME}" --data "{\"mainbranch\":{\"name\":\"${BRANCH}\"}}" ;;
+        esac
+    fi
+fi
+
+echo "${GIT_URL}"

@@ -1,0 +1,229 @@
+.TH smi-remote-git "1" "December 2026" "SMI Toolset" "SMI Git Command"
+.SH NAME
+smi-remote-git \- create a remote git repository, empty or as a copy of another one
+.SH SYNOPSIS
+.B smi-remote-git
+.RB [ \-p
+.IR PROVIDER ]
+.RB [ \-v
+.BR private | public ]
+.RB [ \-o
+.IR OWNER ]
+.RB [ \-u
+.IR SOURCE_GIT_URL ]
+.RB [ \-H
+.IR HOST_URL ]
+.RB [ \-d
+.IR DESCRIPTION ]
+.RB [ \-i ]
+.RB [ \-s ]
+.RI [[ OWNER /] NEW_NAME ]
+.SH DESCRIPTION
+.PP
+Creates the repository \fINEW_NAME\fR in a git hosting service through its REST API with \fBcurl\fR(1), no
+provider command line tool such as \fBgh\fR needed, under the user of the token or under \fIOWNER\fR, an
+organization, a GitLab group or a Bitbucket workspace.
+The owner is chosen, never taken from the source: \fBOWNER/NEW_NAME\fR or \fB\-o\fR \fIOWNER\fR, such as
+\fBsetmy\-info/saku\-two\fR to create \fBhttps://github.com/setmy\-info/saku\-two\fR, whoever owns the source.
+.PP
+With \fB\-u\fR it copies an existing repository, one's own or anybody's, into the new one: it clones
+\fISOURCE_GIT_URL\fR bare into a temporary directory, creates the repository, pushes all branches and tags with
+\fBgit push \-\-mirror\fR and makes the default branch of the source the default branch of the copy. The copy is a
+repository of its own, not a fork. \fINEW_NAME\fR defaults to the name of the source repository then.
+The source is cloned before anything is created, so a source that can not be read leaves nothing behind.
+.PP
+Prints the git URL of the new repository on stdout, and everything else on stderr, so it can be used as
+\fBsmi-component-clone "$(smi-remote-git -u URL)"\fR.
+.SH OPTIONS
+.TP
+.BI \-p " PROVIDER"
+\fBgh\fR GitHub, the default, \fBgl\fR GitLab, \fBbb\fR Bitbucket, \fBgi\fR Gitea, \fBfg\fR Forgejo or \fBcb\fR Codeberg.
+Gitea, Forgejo and Codeberg share the same API; Codeberg runs Forgejo.
+.TP
+.BR \-v " private" | public
+The visibility, \fBprivate\fR by default.
+.TP
+.BI \-o " OWNER"
+The same as \fIOWNER\fB/\fR in front of \fINEW_NAME\fR, which wins when both are given. The account to create the repository in, the user of the token by default, or \fBSMI_REMOTE_GIT_OWNER\fR.
+On GitHub, Gitea, Forgejo and Codeberg another owner than the user is an organization. On GitLab it is a group or
+a subgroup path such as \fBgroup/subgroup\fR. On Bitbucket it is the workspace and it is required.
+.TP
+.BI \-u " SOURCE_GIT_URL"
+The repository to copy, any URL \fBgit clone\fR takes. A private source on the same host as the new repository is
+read with the token; for another host, use an ssh URL or credentials git has already.
+.TP
+.BI \-H " HOST_URL"
+The server of a self hosted GitLab, Gitea or Forgejo, such as \fBhttps://git.example.com\fR.
+.TP
+.BI \-d " DESCRIPTION"
+The description of the repository.
+.TP
+.B \-i
+Creates the repository with a first commit, a README, instead of empty, so it can be cloned and worked on at once.
+Not with \fB\-u\fR; Bitbucket ignores it.
+.TP
+.B \-s
+Pushes to and prints the ssh URL \fBgit@HOST:OWNER/NAME.git\fR, using the ssh keys of the user, instead of the https URL.
+.SH ENVIRONMENT
+.TP
+.BR GITHUB_TOKEN " or " GH_TOKEN
+GitHub token. A classic token needs the \fBrepo\fR scope, and the \fBworkflow\fR scope as well to copy a
+repository with \fI.github/workflows\fR files, which GitHub rejects otherwise. A fine grained token needs the
+repository permissions Administration, Contents and Workflows, read and write, and the organization as its resource
+owner for a repository of an organization. Creating in an organization needs a member allowed to create repositories.
+.TP
+.B GITHUB_API_URL
+The API of GitHub Enterprise Server, such as \fBhttps://github.example.com/api/v3\fR, with \fB\-H\fR
+\fBhttps://github.example.com\fR. Default \fBhttps://api.github.com\fR.
+.TP
+.B GITLAB_TOKEN
+GitLab personal, group or project access token with the \fBapi\fR scope.
+.TP
+.B GITLAB_HOST
+Default of \fB\-H\fR for GitLab, \fBhttps://gitlab.com\fR when not set.
+.TP
+.BR BITBUCKET_EMAIL ", " BITBUCKET_API_TOKEN
+The Atlassian account email and a Bitbucket API token with the repository admin and write scopes. git pushes with
+the user name \fBx\-bitbucket\-api\-token\-auth\fR.
+.TP
+.B BITBUCKET_WORKSPACE
+Default of \fB\-o\fR for Bitbucket.
+.TP
+.B BITBUCKET_PROJECT
+The key of the Bitbucket project for the repository; the default project of the workspace when not set.
+Repository names are lowercased for Bitbucket.
+.TP
+.BR GITEA_TOKEN ", " GITEA_HOST
+Gitea access token with the repository write scope, and the default of \fB\-H\fR, \fBhttps://gitea.com\fR when not set.
+.TP
+.BR FORGEJO_TOKEN ", " FORGEJO_HOST
+Forgejo access token and its server, which has no default: \fB\-H\fR or \fBFORGEJO_HOST\fR is required.
+.TP
+.B CODEBERG_TOKEN
+Codeberg access token; the host is \fBhttps://codeberg.org\fR.
+.TP
+.B SMI_REMOTE_GIT_OWNER
+Default of \fB\-o\fR.
+.PP
+The tokens reach \fBcurl\fR on its standard input and \fBgit\fR in its environment, as an http.extraHeader for the
+host of the provider only, so they are not in the argument list of any process and not sent to another host.
+.SH NOTES
+.PP
+A copy takes the branches and tags only: issues, pull or merge requests, wikis, releases, CI secrets and settings
+stay behind, and so do Git LFS objects. When the push fails, the new repository stays, empty or partly pushed.
+.SH "EXIT STATUS"
+.PP
+0 on success; 1 on a usage error, a missing token, a source that can not be cloned, an API error, whose HTTP
+status and answer are printed, or a failed push.
+.SH EXAMPLES
+.PP
+The examples use GitHub, the default provider, with a token of the user \fBKrabi\fR, who is a member of the
+organization \fBsetmy\-info\fR:
+.IP
+.nf
+export GITHUB_TOKEN=ghp_...
+.fi
+.SS Where the repository is created
+.PP
+The owner part of the name decides it, never the source:
+.TP
+.B smi-remote-git saku
+\fBhttps://github.com/Krabi/saku\fR, the account of the token.
+.TP
+.B smi-remote-git Krabi/saku
+The same, the own account written out.
+.TP
+.B smi-remote-git setmy-info/saku
+\fBhttps://github.com/setmy\-info/saku\fR, the organization; the token's user must be allowed to create repositories in it.
+.TP
+.B smi-remote-git -o setmy-info saku
+The same as \fBsetmy\-info/saku\fR.
+.SS New repositories
+.PP
+A new empty private repository in the own account, to push an existing local project into:
+.IP
+.nf
+git remote add origin "$(smi-remote-git saku)"
+git push -u origin --all
+git push origin --tags
+.fi
+.PP
+A new private repository in the organization, with a README so it can be cloned and worked on at once, cloned into
+the components directory:
+.IP
+.nf
+smi-component-clone "$(smi-remote-git -i -s setmy-info/servicejs-api)"
+.fi
+.PP
+A new public repository in the organization with a description:
+.IP
+.nf
+smi-remote-git -v public -i -d "Service JS API" setmy-info/servicejs-api
+.fi
+.SS Copies of existing repositories
+.PP
+A copy of an own repository in the own account under a new name:
+.IP
+.nf
+smi-remote-git -u https://github.com/Krabi/saku saku-two
+.fi
+.PP
+gives \fBhttps://github.com/Krabi/saku\-two\fR.
+.PP
+A copy of an own repository in the organization, renamed, or keeping its name:
+.IP
+.nf
+smi-remote-git -u https://github.com/Krabi/saku setmy-info/saku-two
+smi-remote-git -o setmy-info -u https://github.com/Krabi/saku
+.fi
+.PP
+give \fBhttps://github.com/setmy\-info/saku\-two\fR and \fBhttps://github.com/setmy\-info/saku\fR.
+.PP
+A copy of a repository of the organization in the own account, keeping its name:
+.IP
+.nf
+smi-remote-git -u https://github.com/setmy-info/servicejs
+.fi
+.PP
+gives \fBhttps://github.com/Krabi/servicejs\fR; a private source is read with the same token.
+.PP
+A copy of a repository of the organization in the same organization, as the start of a new project:
+.IP
+.nf
+smi-remote-git -u https://github.com/setmy-info/servicejs setmy-info/servicejs-two
+.fi
+.PP
+A private copy of somebody else's public repository in the organization, cloned into the components directory:
+.IP
+.nf
+smi-component-clone "$(smi-remote-git -s -u https://github.com/leanprover/lean4 setmy-info/lean4)"
+.fi
+.PP
+A public copy, from an ssh source URL:
+.IP
+.nf
+smi-remote-git -v public -u git@github.com:Krabi/saku.git setmy-info/saku-public
+.fi
+.SS Other providers
+.PP
+The same use, with the owner being a GitLab group or subgroup, a Bitbucket workspace or a Codeberg organization:
+.IP
+.nf
+smi-remote-git -p gl -u https://github.com/Krabi/saku mygroup/libs/saku
+smi-remote-git -p bb -u https://github.com/Krabi/saku myworkspace/saku
+smi-remote-git -p cb -i myorg/saku
+smi-remote-git -p fg -H https://git.example.com myorg/saku
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR git-clone (1),
+.BR git-push (1),
+.BR curl (1),
+.BR smi-component-clone (1),
+.BR smi-module-name (1)

@@ -22,6 +22,9 @@ The \fBgit new-version\fR command changes the version of the project in the feat
 The feature is not finished: the branch stays ready to merge, and the version is final when it is merged,
 for example by \fBgit flow feature finish new-version-\fINEW_VERSION\fR.
 .PP
+\fBgit next-version\fR(1) does the same without naming the version: it reads the version of the project and
+computes the next \fBmajor\fR, \fBminor\fR or \fBpatch\fR one before calling this command.
+.PP
 It is run in the project root, with git flow initialized there (\fBgit flow init\fR, for example by the
 git-flow-next package). It stops on the first failing step and stays on the feature branch then, for
 example when \fINEW_VERSION\fR is no semantic version or there is no \fB.new-version\fR file.
@@ -39,5 +42,8 @@ Report bugs to \fIimre.tabur@mail.ee\fR
 .SH "SEE ALSO"
 .PP
 .BR smi-new-version (1),
+.BR git-next-version (1),
+.BR smi-next-version (1),
+.BR smi-current-version (1),
 .BR git-save (1),
 .BR git-flow (1)

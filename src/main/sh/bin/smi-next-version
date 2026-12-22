@@ -1,0 +1,31 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -eu
+
+. "$(smi-include semver.sh)"
+
+usage() {
+    echo "Usage: smi-next-version major|minor|patch [CURRENT_VERSION]" >&2
+    exit 1
+}
+
+main() {
+    { [ $# -ge 1 ] && [ $# -le 2 ]; } || usage
+    SEMANTIC_LEVEL=${1}
+    semverIsLevel "${SEMANTIC_LEVEL}" || usage
+    if [ $# -eq 2 ]; then
+        CURRENT_VERSION=${2}
+    else
+        # Without a version, the one of the project in the working directory.
+        CURRENT_VERSION=$(smi-current-version)
+    fi
+    if ! isSemanticVersion "${CURRENT_VERSION}"; then
+        echo "Not a semantic version: ${CURRENT_VERSION}" >&2
+        exit 2
+    fi
+    semverNext "${SEMANTIC_LEVEL}" "${CURRENT_VERSION}"
+}
+
+main "$@"

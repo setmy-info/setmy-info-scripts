@@ -174,6 +174,16 @@ check_command_output "smi-source-modules-location" "" "$CHECK_DIR/lib/source-mod
 
 # SMI Include helper
 check_command_output "smi-include" "base.sh" "$CHECK_DIR/lib/base.sh" || FAILED=1
+check_command_output "smi-include" "semver.sh" "$CHECK_DIR/lib/semver.sh" || FAILED=1
+
+# Semantic version levels, with the version given, so that no project directory is needed
+check_command_output "smi-next-version" "major 1.2.3" "2.0.0" || FAILED=1
+check_command_output "smi-next-version" "minor 1.2.3" "1.3.0" || FAILED=1
+check_command_output "smi-next-version" "patch 1.2.3" "1.2.4" || FAILED=1
+check_command_output "smi-next-version" "MAJOR 1.2.3" "2.0.0" || FAILED=1
+# A pre-release is released as the version it precedes
+check_command_output "smi-next-version" "patch 1.2.3-rc.1" "1.2.3" || FAILED=1
+check_command_output "smi-next-version" "minor 1.2.0-rc.1" "1.2.0" || FAILED=1
 
 # SMI Version and Provider (from base.sh)
 # Note: These values should match what is in src/main/sh/lib/base.sh (or target/Release/build/lib/base.sh)

@@ -1,0 +1,22 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -e
+
+. "$(smi-include commons.sh)"
+
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+    echo "Usage: git next-version major|minor|patch" >&2
+    exit 1
+fi
+
+# The version of the project is read once and the next one computed from it, so that both are
+# printed before anything is changed.
+CURRENT_VERSION=$(smi-current-version)
+NEXT_VERSION=$(smi-next-version "$1" "${CURRENT_VERSION}")
+
+echo "Current version: ${CURRENT_VERSION}"
+echo "Next version: ${NEXT_VERSION}"
+
+execute git new-version "${NEXT_VERSION}"

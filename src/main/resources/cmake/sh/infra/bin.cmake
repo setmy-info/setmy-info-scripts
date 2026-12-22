@@ -10,5 +10,11 @@ INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-packages-shared-location"       DEST
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-zfs-org-create"                 DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-secret-set"                 DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-configmap-set"              DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-jobs-location"              DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-home-jobs-location"         DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-job-location"               DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-job-apply"                  DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-download"                   DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-run"                        DESTINATION bin)
 
 # PLACEHOLDER-END #

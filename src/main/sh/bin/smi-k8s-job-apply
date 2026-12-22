@@ -1,0 +1,80 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+# Applies the Kubernetes job YAML file of a name, with the given variables substituted into it.
+# Usage: smi-k8s-job-apply <JOB_NAME> [VARIABLE=VALUE ...]
+#
+# This is the lowest layer: it knows a job name, an image, a command with its parameters and
+# whatever other parameters the job YAML file of that name reads. smi-k8s-download and smi-k8s-run
+# are the layer above, which build those parameters for one kind of work.
+#
+# The job YAML file is found by smi-k8s-job-location, so the home jobs directory comes before the
+# system one. Only the variables named here and the defaults below are substituted, so a ${...}
+# that belongs to the container itself is left as it is written in the file.
+# Set SMI_K8S_PRINT to print the substituted YAML instead of applying it.
+
+JOB_NAME=${1}
+
+if [ -z "${JOB_NAME}" ]; then
+    echo "Usage: $0 <JOB_NAME> [VARIABLE=VALUE ...]" >&2
+    exit 1
+fi
+
+shift
+
+JOB_FILE_NAME=$(smi-k8s-job-location "${JOB_NAME}") || exit ${?}
+
+# A job YAML file carries the command as a single quoted YAML scalar, '${SMI_K8S_COMMAND}', where a
+# single quote of the command itself is written twice. The caller writes the command as the shell
+# of the container is to see it and this is where it is made safe to put in the file.
+escapeCommand() {
+    printf '%s' "${1}" | sed "s/'/''/g"
+}
+
+# Defaults every job YAML file can count on. A VARIABLE=VALUE argument overrides them.
+if [ -z "${SMI_K8S_JOB_NAME}" ]; then
+    SMI_K8S_JOB_NAME="${JOB_NAME}-$(smi-timestamp)"
+fi
+
+if [ -z "${SMI_K8S_NAMESPACE}" ]; then
+    SMI_K8S_NAMESPACE=default
+fi
+
+if [ -n "${SMI_K8S_COMMAND}" ]; then
+    SMI_K8S_COMMAND=$(escapeCommand "${SMI_K8S_COMMAND}")
+fi
+
+export SMI_K8S_JOB_NAME SMI_K8S_NAMESPACE SMI_K8S_IMAGE SMI_K8S_COMMAND
+
+SUBSTITUTED_VARIABLES='${SMI_K8S_JOB_NAME} ${SMI_K8S_NAMESPACE} ${SMI_K8S_IMAGE} ${SMI_K8S_COMMAND}'
+
+for ARGUMENT in "$@"; do
+    case "${ARGUMENT}" in
+        [A-Za-z_]*=*)
+            ;;
+        *)
+            echo "Not a VARIABLE=VALUE argument: ${ARGUMENT}" >&2
+            exit 3
+            ;;
+    esac
+    VARIABLE_NAME=${ARGUMENT%%=*}
+    VARIABLE_VALUE=${ARGUMENT#*=}
+    if [ "${VARIABLE_NAME}" = "SMI_K8S_COMMAND" ]; then
+        VARIABLE_VALUE=$(escapeCommand "${VARIABLE_VALUE}")
+    fi
+    export "${VARIABLE_NAME}=${VARIABLE_VALUE}"
+    SUBSTITUTED_VARIABLES="${SUBSTITUTED_VARIABLES} \${${VARIABLE_NAME}}"
+done
+
+if [ -n "${SMI_K8S_PRINT}" ]; then
+    # The start of a document, so that the output of several jobs printed one after the other is
+    # one YAML stream and not one document with the keys of the last job.
+    echo "---"
+    envsubst "${SUBSTITUTED_VARIABLES}" < "${JOB_FILE_NAME}"
+    exit ${?}
+fi
+
+echo "Applying k8s job: ${SMI_K8S_JOB_NAME} from ${JOB_FILE_NAME}"
+envsubst "${SUBSTITUTED_VARIABLES}" < "${JOB_FILE_NAME}" | kubectl apply -f -
+
+exit ${?}

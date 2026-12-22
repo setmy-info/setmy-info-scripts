@@ -1,0 +1,105 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+# Downloads URL-s in the cluster, one pod per URL, so the downloads run in parallel.
+# Usage: smi-k8s-download <URL:DIRECTORY[:FILE_NAME]> ...
+#
+# Each argument is one download. The separator between the URL and the directory is the last colon
+# that is followed by a slash, so a URL with a port and a path needs no escaping. The directory is
+# where the file is written and the optional third field is the name it is written as; without it
+# the last part of the URL is the name.
+#
+# This is the upper layer of the two: it builds the image, the curl command with its parameters and
+# the parameters of the volume, and hands them to smi-k8s-job-apply, which applies the job YAML
+# file. The job is applied once per argument, which is what makes the pods parallel.
+#
+# The parameters, all of them with a default, so a plain call needs none of them:
+#   SMI_K8S_IMAGE                    image the command runs in, needs /bin/sh and curl
+#   SMI_K8S_DOWNLOAD_JOB             job YAML file: curl writes into a directory of the node,
+#                                    curl-pvc into a claim it creates itself
+#   SMI_K8S_DOWNLOAD_OPTIONS         curl parameters in front of the target and the URL
+#   SMI_K8S_NAMESPACE                namespace the job is created in
+#   SMI_K8S_DOWNLOAD_CLAIM_NAME      name of the claim, read by curl-pvc only
+#   SMI_K8S_DOWNLOAD_STORAGE_CLASS   storage class of the claim, read by curl-pvc only
+#   SMI_K8S_DOWNLOAD_STORAGE_SIZE    size requested for the claim, read by curl-pvc only
+
+if [ -z "${1}" ]; then
+    echo "Usage: $0 <URL:DIRECTORY[:FILE_NAME]> ..." >&2
+    exit 1
+fi
+
+if [ -z "${SMI_K8S_DOWNLOAD_JOB}" ]; then
+    SMI_K8S_DOWNLOAD_JOB=curl
+fi
+
+if [ -z "${SMI_K8S_IMAGE}" ]; then
+    SMI_K8S_IMAGE=curlimages/curl:latest
+fi
+
+if [ -z "${SMI_K8S_DOWNLOAD_OPTIONS}" ]; then
+    SMI_K8S_DOWNLOAD_OPTIONS="-L --fail --create-dirs"
+fi
+
+# Read by curl-pvc.yaml only. The parallel downloads of one run share the claim.
+if [ -z "${SMI_K8S_DOWNLOAD_CLAIM_NAME}" ]; then
+    SMI_K8S_DOWNLOAD_CLAIM_NAME=smi-download-claim
+fi
+
+if [ -z "${SMI_K8S_DOWNLOAD_STORAGE_CLASS}" ]; then
+    SMI_K8S_DOWNLOAD_STORAGE_CLASS=nfs
+fi
+
+if [ -z "${SMI_K8S_DOWNLOAD_STORAGE_SIZE}" ]; then
+    SMI_K8S_DOWNLOAD_STORAGE_SIZE=1Gi
+fi
+
+for DOWNLOAD in "$@"; do
+    case "${DOWNLOAD}" in
+        *\'*)
+            echo "A single quote is not allowed in a download: ${DOWNLOAD}" >&2
+            exit 2
+            ;;
+        *:/*)
+            ;;
+        *)
+            echo "Not a URL:DIRECTORY[:FILE_NAME] download: ${DOWNLOAD}" >&2
+            exit 3
+            ;;
+    esac
+
+    DOWNLOAD_URL=${DOWNLOAD%:/*}
+    DOWNLOAD_TARGET=/${DOWNLOAD##*:/}
+    DOWNLOAD_DIRECTORY=${DOWNLOAD_TARGET%%:*}
+
+    if [ "${DOWNLOAD_TARGET}" = "${DOWNLOAD_DIRECTORY}" ]; then
+        DOWNLOAD_FILE_NAME=$(basename "${DOWNLOAD_URL}")
+    else
+        DOWNLOAD_FILE_NAME=${DOWNLOAD_TARGET#*:}
+    fi
+
+    if [ -z "${DOWNLOAD_FILE_NAME}" ]; then
+        echo "No file name in the download and none to take from the URL: ${DOWNLOAD}" >&2
+        exit 4
+    fi
+
+    # A job name is a DNS label: lower case letters, digits and dashes.
+    DOWNLOAD_LABEL=$(printf '%s' "${DOWNLOAD_FILE_NAME}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | cut -c 1-20)
+    DOWNLOAD_LABEL=$(echo "${DOWNLOAD_LABEL}" | sed 's/^-*//; s/-*$//')
+
+    if [ -z "${DOWNLOAD_LABEL}" ]; then
+        DOWNLOAD_LABEL=file
+    fi
+
+    DOWNLOAD_COMMAND="curl ${SMI_K8S_DOWNLOAD_OPTIONS} -o '${DOWNLOAD_DIRECTORY}/${DOWNLOAD_FILE_NAME}' '${DOWNLOAD_URL}'"
+
+    smi-k8s-job-apply "${SMI_K8S_DOWNLOAD_JOB}" \
+        "SMI_K8S_JOB_NAME=${SMI_K8S_DOWNLOAD_JOB}-${DOWNLOAD_LABEL}-$(smi-timestamp)" \
+        "SMI_K8S_IMAGE=${SMI_K8S_IMAGE}" \
+        "SMI_K8S_COMMAND=${DOWNLOAD_COMMAND}" \
+        "SMI_K8S_DOWNLOAD_DIRECTORY=${DOWNLOAD_DIRECTORY}" \
+        "SMI_K8S_DOWNLOAD_CLAIM_NAME=${SMI_K8S_DOWNLOAD_CLAIM_NAME}" \
+        "SMI_K8S_DOWNLOAD_STORAGE_CLASS=${SMI_K8S_DOWNLOAD_STORAGE_CLASS}" \
+        "SMI_K8S_DOWNLOAD_STORAGE_SIZE=${SMI_K8S_DOWNLOAD_STORAGE_SIZE}" || exit ${?}
+done
+
+exit 0

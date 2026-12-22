@@ -1,0 +1,62 @@
+# Runs a download in a pod and writes the file into a persistent volume claim, which the same file
+# creates, so the storage needs no separate setup. It is curl.yaml for a cluster of several nodes,
+# where a directory of the node the pod happens to run on is not where the file is wanted.
+#
+# Applied by SMI_K8S_DOWNLOAD_JOB=curl-pvc smi-k8s-download, or by smi-k8s-job-apply with the
+# parameters given by hand.
+#
+# Variables, substituted before the file is applied:
+#   SMI_K8S_JOB_NAME                 name of the job, unique per run
+#   SMI_K8S_NAMESPACE                namespace the job and the claim are created in
+#   SMI_K8S_IMAGE                    image the command runs in, which needs /bin/sh and curl
+#   SMI_K8S_COMMAND                  the command, given to /bin/sh -c
+#   SMI_K8S_DOWNLOAD_DIRECTORY       path the claim is mounted at in the pod
+#   SMI_K8S_DOWNLOAD_CLAIM_NAME      name of the claim
+#   SMI_K8S_DOWNLOAD_STORAGE_CLASS   storage class of the claim, ReadWriteMany capable
+#   SMI_K8S_DOWNLOAD_STORAGE_SIZE    size requested for the claim
+#
+# The claim is ReadWriteMany, so the parallel downloads of one run write into one claim, each its
+# own file. The claim is applied once per download as well; that is an update of the same object
+# and changes nothing, as long as the size and the class stay what they were.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+    name: ${SMI_K8S_DOWNLOAD_CLAIM_NAME}
+    namespace: ${SMI_K8S_NAMESPACE}
+spec:
+    accessModes:
+        - ReadWriteMany
+    storageClassName: ${SMI_K8S_DOWNLOAD_STORAGE_CLASS}
+    resources:
+        requests:
+            storage: ${SMI_K8S_DOWNLOAD_STORAGE_SIZE}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+    name: ${SMI_K8S_JOB_NAME}
+    namespace: ${SMI_K8S_NAMESPACE}
+    labels:
+        app: smi-k8s-download
+spec:
+    backoffLimit: 2
+    template:
+        metadata:
+            labels:
+                app: smi-k8s-download
+        spec:
+            restartPolicy: Never
+            containers:
+                -   name: curl
+                    image: ${SMI_K8S_IMAGE}
+                    command:
+                        -   /bin/sh
+                        -   -c
+                        -   '${SMI_K8S_COMMAND}'
+                    volumeMounts:
+                        -   name: download-volume
+                            mountPath: ${SMI_K8S_DOWNLOAD_DIRECTORY}
+            volumes:
+                -   name: download-volume
+                    persistentVolumeClaim:
+                        claimName: ${SMI_K8S_DOWNLOAD_CLAIM_NAME}

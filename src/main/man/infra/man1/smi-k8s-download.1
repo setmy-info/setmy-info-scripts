@@ -1,0 +1,203 @@
+.TH smi-k8s-download "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-download \- Download URL-s in the cluster, one pod per URL
+.SH SYNOPSIS
+.B smi-k8s-download
+.IR URL : DIRECTORY [\fB:\fIFILE_NAME\fR]
+.IR ...
+.SH DESCRIPTION
+.PP
+.B smi-k8s-download
+starts one Kubernetes job per argument, each of them a pod that downloads one URL with
+.BR curl .
+The jobs are applied one after the other and the cluster runs the pods at the same time, so the
+downloads are parallel and the command returns as soon as the last job is created, not when the
+last file has arrived.
+.PP
+It is the upper of the two layers.
+For each argument it builds the image, the
+.B curl
+command with its parameters and the parameters of the volume, and hands them to
+.BR smi-k8s-job-apply (1),
+which substitutes them into the job YAML file and applies it.
+What the pod runs is therefore an ordinary command of an ordinary job; nothing about downloading
+is built into the job itself.
+.SS The arguments
+.PP
+Each argument is one download, of two or three fields:
+.TP
+.I URL
+What to download. It is passed to
+.B curl
+as it is written.
+.TP
+.I DIRECTORY
+Where the file is written, an absolute path.
+It is both the mount path in the pod and, for the
+.B curl
+job, the directory on the node.
+It is created when it does not exist.
+.TP
+.I FILE_NAME
+Optional, the name the file is written as.
+Without it the last part of the URL is the name.
+.PP
+The separator between the URL and the directory is the last colon that is followed by a slash.
+A URL with a port and a path therefore needs no escaping:
+.I https://host:PORT/a/b.tar.gz:/srv/downloads
+is the URL
+.I https://host:PORT/a/b.tar.gz
+into the directory
+.IR /srv/downloads ,
+written as
+.IR b.tar.gz .
+A single quote in an argument is refused, as the command is built with single quotes around the
+URL and the target.
+.SS Where the file lands
+.PP
+The job applied is
+.B curl
+by default, whose volume is a
+.BR hostPath :
+the file lands in that directory on the node that runs the pod, which on a single node cluster is
+the machine at hand and on a cluster of several nodes is whichever node Kubernetes picked.
+.PP
+.B SMI_K8S_DOWNLOAD_JOB=curl-pvc
+applies the other installed job instead.
+It writes into a persistent volume claim, and the same YAML file creates that claim, so the
+storage needs no separate setup.
+The claim is
+.BR ReadWriteMany ,
+so every parallel download of one run writes its own file into the one claim.
+.SH ENVIRONMENT
+.PP
+Every parameter has a default, so a plain call needs none of them.
+.TP
+.B SMI_K8S_IMAGE
+The image the command runs in.
+It needs
+.B /bin/sh
+and
+.BR curl .
+Default
+.BR curlimages/curl:latest ;
+set it to a pinned tag to know what is run.
+.TP
+.B SMI_K8S_DOWNLOAD_JOB
+The job YAML file to apply, by name.
+Default
+.BR curl ,
+the other installed one is
+.BR curl-pvc ,
+and a job of the home jobs directory is named here as well.
+.TP
+.B SMI_K8S_DOWNLOAD_OPTIONS
+The
+.B curl
+parameters in front of the target and the URL.
+Default
+.BR "\-L \-\-fail \-\-create\-dirs" ,
+which follows redirects, fails on an error status instead of writing the error page to the file,
+and creates the directory.
+.TP
+.B SMI_K8S_NAMESPACE
+The namespace the jobs are created in.
+Default
+.BR default .
+.TP
+.B SMI_K8S_DOWNLOAD_CLAIM_NAME
+Name of the claim, read by
+.B curl-pvc
+only.
+Default
+.BR smi-download-claim .
+.TP
+.B SMI_K8S_DOWNLOAD_STORAGE_CLASS
+Storage class of the claim, read by
+.B curl-pvc
+only.
+It has to be one that can do
+.BR ReadWriteMany .
+Default
+.BR nfs .
+.TP
+.B SMI_K8S_DOWNLOAD_STORAGE_SIZE
+Size requested for the claim, read by
+.B curl-pvc
+only.
+Default
+.BR 1Gi .
+.TP
+.B SMI_K8S_PRINT
+Printed instead of applied; see
+.BR smi-k8s-job-apply (1).
+.PP
+The name of each job is
+.IB JOB - FILE_NAME - TIMESTAMP
+with the file name reduced to the twenty characters a DNS label allows, so the jobs of one run are
+told apart by the file they fetch.
+.SH EXIT STATUS
+.TP
+.B 0
+Every job was applied.
+.TP
+.B 1
+No argument was given.
+.TP
+.B 2
+An argument contains a single quote.
+.TP
+.B 3
+An argument is not of the
+.IR URL : DIRECTORY [\fB:\fIFILE_NAME\fR]
+form.
+.TP
+.B 4
+An argument has no file name and the URL ends in a way that gives none.
+.PP
+Any other status is the one
+.BR smi-k8s-job-apply (1)
+exited with, and the arguments after the one that failed are not applied.
+.SH EXAMPLES
+.PP
+Two downloads into one directory of the node, the second one renamed:
+.IP
+.nf
+smi-k8s-download \\
+    https://dlcdn.apache.org/maven/maven-3/3.10.0/binaries/apache-maven-3.10.0-bin.tar.gz:/srv/downloads \\
+    https://dlcdn.apache.org/zookeeper/zookeeper-3.9.4/apache-zookeeper-3.9.4-bin.tar.gz:/srv/downloads:zookeeper.tar.gz
+.fi
+.PP
+The same into a claim the job creates, on a cluster of several nodes:
+.IP
+.nf
+SMI_K8S_DOWNLOAD_JOB=curl-pvc SMI_K8S_DOWNLOAD_STORAGE_CLASS=nfs \\
+    smi-k8s-download https://dlcdn.apache.org/maven/maven-3/3.10.0/binaries/apache-maven-3.10.0-bin.tar.gz:/mnt/share
+.fi
+.PP
+See what would be applied for one download:
+.IP
+.nf
+SMI_K8S_PRINT=1 \\
+    smi-k8s-download https://dlcdn.apache.org/maven/maven-3/3.10.0/binaries/apache-maven-3.10.0-bin.tar.gz:/srv/downloads
+.fi
+.PP
+Watch the jobs of a run and read the log of one:
+.IP
+kubectl get jobs \-l app=smi-k8s-download
+.IP
+kubectl logs \-l app=smi-k8s-download
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-download bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-k8s-job-apply (1),
+.BR smi-k8s-run (1),
+.BR smi-k8s-job-location (1),
+.BR smi-k8s-jobs-location (1),
+.BR smi-download (1)

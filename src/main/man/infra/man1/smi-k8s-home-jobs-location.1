@@ -1,0 +1,38 @@
+.TH smi-k8s-home-jobs-location "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-home-jobs-location \- Print the home directory of the Kubernetes job YAML files
+.SH SYNOPSIS
+.B smi-k8s-home-jobs-location
+.SH DESCRIPTION
+.PP
+.B smi-k8s-home-jobs-location
+prints the absolute path to the directory where a user keeps their own Kubernetes job YAML files.
+The directory is \fB$(smi-home-location)/k8s/jobs\fR, typically
+\fB~/.setmy.info/k8s/jobs\fR, and it is not created by the installation: a job is developed by
+creating the directory and writing the file.
+.PP
+It is the directory that is searched first, before the system one, so a job written here is used
+instead of the installed job of the same name.
+That is how an installed job is changed without touching the installation, and how a new job is
+written without packaging it.
+.SH ENVIRONMENT
+.TP
+.B SMI_HOME_K8S_JOBS_DIR
+Overrides the directory entirely, path and all.
+.TP
+.B SMI_HOME_DIR
+Moves the home location the directory is built from; see
+.BR smi-home-location (1).
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-home-jobs-location bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-home-location (1),
+.BR smi-k8s-jobs-location (1),
+.BR smi-k8s-job-location (1),
+.BR smi-k8s-job-apply (1)

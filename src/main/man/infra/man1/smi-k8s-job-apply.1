@@ -1,0 +1,120 @@
+.TH smi-k8s-job-apply "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-job-apply \- Apply the Kubernetes job of a name with parameters substituted into it
+.SH SYNOPSIS
+.B smi-k8s-job-apply
+.I JOB_NAME
+.RI [ VARIABLE = VALUE
+.IR ...]
+.SH DESCRIPTION
+.PP
+.B smi-k8s-job-apply
+finds the Kubernetes job YAML file of
+.I JOB_NAME
+with
+.BR smi-k8s-job-location (1),
+substitutes the given variables into it and pipes the result to
+.BR "kubectl apply -f -" .
+.PP
+It is the lower of the two layers.
+It knows a job name, an image, a command with its parameters and whatever other parameters the
+job YAML file of that name reads, and nothing about what the job does.
+.BR smi-k8s-download (1)
+and
+.BR smi-k8s-run (1)
+are the layer above: each of them builds those parameters for one kind of work and leaves the
+applying here.
+.PP
+Only the variables named on the command line and the four defaults below are substituted.
+Everything else of the file is applied as it is written, so a
+.BI ${ VARIABLE }
+that belongs to the container, to a shell of its command or to a Kubernetes field reference is
+not touched.
+.SS Defaults
+.TP
+.B SMI_K8S_JOB_NAME
+The name of the job in the cluster.
+It defaults to
+.IB JOB_NAME - TIMESTAMP
+with the timestamp of
+.BR smi-timestamp (1),
+which carries nanoseconds, so jobs started in the same second have names of their own.
+.TP
+.B SMI_K8S_NAMESPACE
+The namespace the job is created in.
+It defaults to
+.BR default .
+.TP
+.B SMI_K8S_IMAGE
+The image the command runs in.
+It has no default: a job YAML file that reads it is applied with an empty image unless one is
+given, and Kubernetes rejects that.
+.TP
+.B SMI_K8S_COMMAND
+The command, as the shell of the container is to see it.
+It has no default.
+.PP
+A job YAML file carries the command as a single quoted YAML scalar,
+.BR '${SMI_K8S_COMMAND}' ,
+where a single quote of the command itself is written twice.
+That doubling is done here, so a command is written for the shell of the container and needs no
+YAML escaping of its own.
+.SH ENVIRONMENT
+.PP
+The four variables above are read from the environment as well, and a
+.IR VARIABLE = VALUE
+argument of the same name overrides what the environment says.
+.TP
+.B SMI_K8S_PRINT
+When it is not empty the substituted YAML is printed instead of being applied, and
+.B kubectl
+is not called at all.
+The output starts with a document marker, so the output of several runs is one YAML stream.
+.SH EXIT STATUS
+.TP
+.B 0
+The job was applied, or printed.
+.TP
+.B 1
+No job name was given.
+.TP
+.B 2
+No job YAML file of that name exists; the status comes from
+.BR smi-k8s-job-location (1).
+.TP
+.B 3
+An argument is not of the
+.IR VARIABLE = VALUE
+form.
+.PP
+Any other status is the one
+.B kubectl
+exited with.
+.SH EXAMPLES
+.PP
+Apply the command job with an image and a command of its own:
+.IP
+smi-k8s-job-apply command SMI_K8S_IMAGE=alpine:latest "SMI_K8S_COMMAND=echo hello && sleep 5"
+.PP
+See what would be applied, without applying it:
+.IP
+SMI_K8S_PRINT=1 smi-k8s-job-apply command SMI_K8S_IMAGE=alpine:latest SMI_K8S_COMMAND=hostname
+.PP
+Apply a job of the home jobs directory in a namespace of its own:
+.IP
+smi-k8s-job-apply myjob SMI_K8S_NAMESPACE=tools SMI_K8S_IMAGE=alpine:latest
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-job-apply bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-k8s-job-location (1),
+.BR smi-k8s-download (1),
+.BR smi-k8s-run (1),
+.BR smi-k8s-jobs-location (1),
+.BR smi-k8s-home-jobs-location (1),
+.BR smi-timestamp (1)

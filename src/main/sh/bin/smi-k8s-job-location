@@ -1,11 +1,6 @@
 #!/bin/sh
 
 # Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
-# Prints the absolute path of the job YAML file of a name. The name carries no .yaml extension.
-# Usage: smi-k8s-job-location <JOB_NAME>
-#
-# The home jobs directory is searched before the system one, so a job of the same name
-# developed in the home directory is the one that is used.
 
 JOB_NAME=${1}
 

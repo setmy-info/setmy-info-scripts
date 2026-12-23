@@ -1,0 +1,19 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+ALTERNATIVE_OPT_DIR="$(smi-alternative-location)/opt"
+OPT_DIR=${SMI_ALTERNATIVE_OPT_TARGET:-/opt}
+[ -d "${ALTERNATIVE_OPT_DIR}" ] || exit 0
+STATUS=0
+for ALTERNATIVE_ENTRY in "${ALTERNATIVE_OPT_DIR}"/*; do
+    [ -e "${ALTERNATIVE_ENTRY}" ] || [ -L "${ALTERNATIVE_ENTRY}" ] || continue
+    ENTRY_NAME=${ALTERNATIVE_ENTRY##*/}
+    [ "${ENTRY_NAME}" != "setmy.info" ] || continue
+    if [ -e "${OPT_DIR}/${ENTRY_NAME}" ] && [ ! -L "${OPT_DIR}/${ENTRY_NAME}" ]; then
+        echo "Skipped, not a link and in the way: ${OPT_DIR}/${ENTRY_NAME}" >&2
+        continue
+    fi
+    ln -sfn "${ALTERNATIVE_ENTRY}" "${OPT_DIR}/${ENTRY_NAME}" && echo "${OPT_DIR}/${ENTRY_NAME} -> ${ALTERNATIVE_ENTRY}" || STATUS=1
+done
+exit ${STATUS}

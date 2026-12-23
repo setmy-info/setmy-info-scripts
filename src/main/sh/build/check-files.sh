@@ -116,6 +116,18 @@ if [ ! -L "/etc/profile.d/setmy-info.sh" ]; then
     FAILED=1
 fi
 
+echo "Checking directory: /var/opt/setmy.info/software"
+if [ ! -d "/var/opt/setmy.info/software" ]; then
+    echo "Error: /var/opt/setmy.info/software does not exist"
+    FAILED=1
+fi
+
+echo "Checking directory: /opt/setmy.info/alternative"
+if [ ! -d "/opt/setmy.info/alternative" ]; then
+    echo "Error: /opt/setmy.info/alternative does not exist"
+    FAILED=1
+fi
+
 # Check /var/opt/setmy.info directory
 echo "Checking directory: /var/opt/setmy.info"
 if [ ! -d "/var/opt/setmy.info" ]; then
@@ -142,6 +154,7 @@ check_command_output "smi-etc-location" "" "$CHECK_DIR/etc" || FAILED=1
 check_command_output "smi-lib-location" "" "$CHECK_DIR/lib" || FAILED=1
 check_command_output "smi-man-location" "" "$CHECK_DIR/man" || FAILED=1
 check_command_output "smi-var-location" "" "/var/opt/setmy.info" || FAILED=1
+check_command_output "smi-alternative-location" "" "/opt/setmy.info/alternative" || FAILED=1
 check_command_output "smi-k8s-volume-location" "" "/var/opt/setmy.info/jobs" || FAILED=1
 check_command_output "smi-k8s-volume-location-prefix" "" "/var/opt/setmy.info/jobs/job-" || FAILED=1
 check_command_output "smi-temp-location" "" "/tmp/setmy.info" || FAILED=1

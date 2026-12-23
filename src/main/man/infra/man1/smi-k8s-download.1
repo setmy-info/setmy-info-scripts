@@ -46,7 +46,10 @@ with \fBSMI_K8S_VOLUME_PATH\fR and the rest.
 .SH ENVIRONMENT
 .TP
 .B SMI_K8S_DOWNLOAD_IMAGE
-The image, default \fBcurlimages/curl:latest\fR.
+The image, default \fBsetmyinfo/setmy-info-rocky:latest\fR; it needs curl and what
+.BR smi-k8s-job-apply (1)
+needs of an image for
+.BR smi-docker-command (1).
 .TP
 .B SMI_K8S_DOWNLOAD_OPTIONS
 The curl options, default \fB-L --fail --silent --show-error --create-dirs\fR.

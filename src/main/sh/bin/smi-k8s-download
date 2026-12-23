@@ -22,7 +22,7 @@ for DOWNLOAD in "$@"; do
         //* | */../* | */./*) echo "Not a relative file name: ${FILE_NAME}" >&2; exit 1 ;;
     esac
     printf '%s\n%s\n' "${URL}" "${FILE_NAME}" > "${WORK_DIR}/${COUNT}"
-    smi-k8s-job-apply -w ${DIRECTORY:+-d "${DIRECTORY}"} "${SMI_K8S_DOWNLOAD_IMAGE:-curlimages/curl:latest}" \
+    smi-k8s-job-apply -w ${DIRECTORY:+-d "${DIRECTORY}"} "${SMI_K8S_DOWNLOAD_IMAGE:-setmyinfo/setmy-info-rocky:latest}" \
         curl ${SMI_K8S_DOWNLOAD_OPTIONS:--L --fail --silent --show-error --create-dirs} -o "${FILE_NAME}" "${URL}" \
         > "${WORK_DIR}/${COUNT}.dir" 2> "${WORK_DIR}/${COUNT}.log" &
     echo ${!} >> "${WORK_DIR}/${COUNT}"

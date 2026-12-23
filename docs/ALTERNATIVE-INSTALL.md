@@ -1,8 +1,14 @@
 # Alternative install locations
 
 Decision document. It describes what the toolset can do today, what the container use case needs, and the
-solutions that can deliver it. Nothing here is implemented. Pick a solution and its options in
-[section 9](#9-decision-sheet), and the implementation follows from that.
+solutions that can deliver it. Pick a solution and its options in [section 9](#9-decision-sheet), and the
+implementation follows from that.
+
+**Decided and implemented (2026-12-23): solution B with B1, B3 and B7**, the unmarked options taking their first
+value: P1 `/opt/setmy.info/alternative` with an `opt/` level inside it, `SMI_ALTERNATIVE_DIR` as the override.
+The commands are `smi-alternative-location` and `smi-alternative-activate`, and `smi-docker-command` runs the
+latter as root before the image's root script. The install side F, the manifest G and the thinning of the base
+images are not done; the share is prepared by hand or by F later.
 
 ## 1. Purpose
 
@@ -374,9 +380,9 @@ One source of truth for versions, no root anywhere, and an upgrade is the same t
     case of java and node.
   - **F3** Prepare the tree from **inside a container** built on the same image, which mounts the share at the
     serving path and still has root: the same `.package` files, the same paths, a `smi-install-package` run as a
-    Kubernetes job, which is what `smi-k8s-job-apply` and `smi-k8s-run` of the
-    `feature/T-00009-parallel-kubernetes-download` branch do. Runtime pods then mount the same share read-only.
-    One image, two roles.
+    Kubernetes job: `smi-k8s-job-apply -r ROOT_SCRIPT` runs a root script of the image through
+    `smi-docker-command` before the root drop. Its job pods mount the share read-only at the serving path, so a
+    prepare job needs a job YAML file of its own that mounts it writable. One image, two roles.
 - **Options:**
   - **F4** Sweep all 71 files at once, or **F5** a first wave of the tools that are actually shared — the
     `latest` set of JDKs, maven, gradle, groovy, node, go, cmake, ninja — and extend later, or **F6** only
@@ -441,20 +447,20 @@ share-owned profiles for everything that does not.
 Mark one solution and one value per option of it. Options not marked take the first value listed.
 
 ```
-Solution:            [ ] A mount only   [ ] B links   [ ] C one prefix   [ ] D prefix list   [ ] E share profiles
+Solution:            [ ] A mount only   [x] B links   [ ] C one prefix   [ ] D prefix list   [ ] E share profiles
                      [ ] B + E          [ ] other combination: ______________________________
 
-D1 mount path:       [ ] P1 /opt/setmy.info/alternative
+D1 mount path:       [x] P1 /opt/setmy.info/alternative
                      [ ] P2 /opt/setmy.info/software
                      [ ] P3 /mnt/software
                      [ ] other: ______________________________
-     with an opt/ level inside it:            [ ] yes   [ ] no
-     server side export:  [ ] /var/opt/setmy.info/software   [ ] /srv/setmy.info/software   [ ] other: ________
-     override variable name: [ ] SMI_ALTERNATIVE_DIR   [ ] SMI_OPT_DIR   [ ] other: ________
+     with an opt/ level inside it:            [x] yes   [ ] no
+     server side export:  [x] /var/opt/setmy.info/software   [ ] /srv/setmy.info/software   [ ] other: ________
+     override variable name: [x] SMI_ALTERNATIVE_DIR   [ ] SMI_OPT_DIR   [ ] other: ________
 
-If B:   [ ] B1 link every entry        [ ] B2 link only SMI_ALTERNATIVE_PACKAGES
-        [ ] B3 skip and report a directory in the way   [ ] B4 remove it   [ ] B5 fail
-        [ ] B6 the image's root script calls it         [ ] B7 smi-docker-command calls it
+If B:   [x] B1 link every entry        [ ] B2 link only SMI_ALTERNATIVE_PACKAGES
+        [x] B3 skip and report a directory in the way   [ ] B4 remove it   [ ] B5 fail
+        [ ] B6 the image's root script calls it         [x] B7 smi-docker-command calls it
 
 If C:   [ ] C1 SMI_OPT_DIR   [ ] C2 SMI_ALTERNATIVE_DIR   [ ] C3 SMI_SOFTWARE_DIR
         [ ] C4 bare ${VAR}, default exported from profile.d   [ ] C5 ${VAR:-/opt} in every profile

@@ -21,7 +21,8 @@ or as the \fIDIRECTORY\fR of
 and is read when they end.
 Those make the directory with this command when they are given no \fB-d\fR.
 .PP
-The directory is made with mode \fB0700\fR.
+The directory is given the group \fBSMI_K8S_JOB_GROUP\fR, or the caller's, and mode \fB2770\fR, also
+when it exists: the caller and the group may use it, and what is made in it takes the group.
 A symbolic link, or a directory of another user, is refused, so no one can make the directory of an
 id in advance to read what a job writes there.
 On SELinux the directory, and what it holds, gets the type \fBcontainer_file_t\fR and a category
@@ -29,8 +30,9 @@ pair made of the id, \fBs0:c\fIN\fB,c\fIM\fR, which
 .BR smi-k8s-job-apply (1)
 gives the pod as well, so a job can reach the files of its own directory only.
 .PP
-The directory belongs to the caller, and the job runs as the caller, so the files the job writes do
-too.
+The directory belongs to the caller; the job runs as the user of its image, in the group, so the files
+the job writes are the user's of the image and the group's, and the caller reaches them through the
+group.
 The RPM and deb packages make \fB/var/opt/setmy.info/jobs\fR writable for all users, with the sticky
 bit of /tmp, so a user cannot remove the job directory of another.
 .SH ENVIRONMENT
@@ -38,6 +40,9 @@ bit of /tmp, so a user cannot remove the job directory of another.
 .B SMI_K8S_VOLUME_PATH
 The directory of the job directories instead of the default of
 .BR smi-k8s-volume-location (1).
+.TP
+.B SMI_K8S_JOB_GROUP
+The group of the directory instead of the caller's, one the caller is a member of.
 .SH EXIT STATUS
 .PP
 0 when the directory exists and its path was printed, 1 on a bad \fIJOB_ID\fR, a link or a directory

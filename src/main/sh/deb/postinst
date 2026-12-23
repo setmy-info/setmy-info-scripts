@@ -40,13 +40,18 @@ chmod 0755 /var/opt/${SMI_PROVIDER}/incoming /var/opt/${SMI_PROVIDER}/incoming/d
 # SELinux add the container_file_t rule with semanage fcontext, of the path itself or, where the
 # policy makes /var/opt an equivalent of /opt, of the /opt equivalent; restorecon -R it; without
 # semanage chcon -R -t container_file_t; and fail loudly instead of the quiet || true here, so a
-# label that did not take is seen. Then drop this block from post.install.sh and postinst, keep
+# label that did not take is seen. The same for the software share $(smi-var-location)/software,
+# with mode 0755 and container_ro_file_t. Then drop this block from post.install.sh and postinst, keep
 # check-files.sh in step, and document it in smi-k8s-node-setup(1) and smi-k8s-job-apply(1).
 # Job directories of smi-k8s-job-apply, mounted from the host into containers, so on SELinux they
 # need the container_file_t type a container may write; restorecon below applies the rule.
 JOBS_DIR=/var/opt/${SMI_PROVIDER}/jobs
 mkdir -p "${JOBS_DIR}"
 chmod 1777 "${JOBS_DIR}"
+# The share of software installed in advance, mounted read-only into the job containers at
+# /opt/setmy.info/alternative, so on SELinux it needs the container_ro_file_t type.
+SOFTWARE_DIR=/var/opt/${SMI_PROVIDER}/software
+mkdir -p "${SOFTWARE_DIR}"
 # EL policies make /var/opt an equivalent of /opt and refuse a rule of /var/opt, so the /opt one is
 # tried after it; that one labels /var/opt/setmy.info/jobs as well.
 if command -v semanage >/dev/null 2>&1; then
@@ -54,12 +59,17 @@ if command -v semanage >/dev/null 2>&1; then
         semanage fcontext -a -t container_file_t "${FILE_SPEC}(/.*)?" 2>/dev/null \
             || semanage fcontext -m -t container_file_t "${FILE_SPEC}(/.*)?" 2>/dev/null && break
     done
+    for FILE_SPEC in "${SOFTWARE_DIR}" "${SOFTWARE_DIR#/var}"; do
+        semanage fcontext -a -t container_ro_file_t "${FILE_SPEC}(/.*)?" 2>/dev/null \
+            || semanage fcontext -m -t container_ro_file_t "${FILE_SPEC}(/.*)?" 2>/dev/null && break
+    done
 fi
 if command -v restorecon >/dev/null 2>&1; then
     restorecon -R /var/opt/${SMI_PROVIDER} || true
 fi
 if ! command -v semanage >/dev/null 2>&1 && command -v chcon >/dev/null 2>&1; then
     chcon -R -t container_file_t "${JOBS_DIR}" 2>/dev/null || true
+    chcon -R -t container_ro_file_t "${SOFTWARE_DIR}" 2>/dev/null || true
 fi
 
 exit ${?}

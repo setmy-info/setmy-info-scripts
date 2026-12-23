@@ -9,14 +9,16 @@ smi-k8s-job-apply \- Run a command of an image as a Kubernetes job with a job di
 .IR NAMESPACE ]
 .RB [ -d
 .IR JOB_ID | JOB_DIR ]
+.RB [ -r
+.IR ROOT_SCRIPT ]
 .RB [ -w ]
 .I IMAGE COMMAND
 .RI [ PARAMETER ...]
 .SH DESCRIPTION
 .PP
 .B smi-k8s-job-apply
-is the generic, lower layer of the Kubernetes jobs: any CLI tool of any image, an OS tool, a language
-tool or an SMI tool, is run with it.
+is the generic, lower layer of the Kubernetes jobs: any CLI tool of an SMI image, an OS tool, a
+language tool or an SMI tool, is run with it.
 It runs \fICOMMAND PARAMETER\fR... in \fIIMAGE\fR as a Kubernetes Job and prints the job directory, the
 directory on the volume the job writes into.
 Upper layers, such as
@@ -34,10 +36,47 @@ so a file the command writes there by a relative name lands in the job directory
 It is mounted as a \fBsubPath\fR, so the container sees its own job directory and nothing of the
 other ones.
 .PP
+The container starts with
+.BR smi-docker-command (1),
+the root window and the root drop of the SMI images:
+.IP 1.
+As root through \fBsudo\fR,
+.BR smi-alternative-activate (1)
+links the software of the share mounted at \fB/opt/setmy.info/alternative\fR into \fB/opt\fR, and
+\fIROOT_SCRIPT\fR of \fB-r\fR runs, \fBtrue\fR by default, such as a script of the image that installs
+what the share does not hold.
+.IP 2.
+.BR smi-docker-root-once (1)
+takes sudo away, the sudoers file and the sudo command, so there is no way back to root.
+.IP 3.
+\fICOMMAND PARAMETER\fR... runs as the \fBUSER\fR of the image, with \fBumask 002\fR.
+.PP
+\fIIMAGE\fR therefore needs the SMI toolset, \fBsudo\fR, a \fBUSER\fR that is not root and a sudoers
+entry of that user, as \fBsetmy-info-rocky-java-ci\fR has:
+.IP
+.nf
+RUN dnf -y install sudo && \\
+    echo "microservice ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+USER microservice
+.fi
+.PP
+An image without sudo runs everything as its user, and one that runs as root runs the command as
+root, with no drop.
 The command and the parameters are passed as they are, with no shell between: a command that needs
 pipes or redirections is \fBsh -c '...'\fR.
-They run without capabilities and without privilege escalation, as user
-.BR SMI_K8S_RUN_AS_USER .
+.PP
+The job directory is shared between the caller and the user of the image through the group of the
+caller:
+.BR smi-k8s-job-dir (1)
+gives it that group and mode \fB2770\fR, the pod gets the group as a supplemental group, and with
+\fBumask 002\fR what the command writes is the caller's group's and writable for it, also in a new
+subdirectory, which takes the group of its parent.
+The files are owned by the user id of the image, so the caller reads and removes them through the group.
+.PP
+The share of software of the host, \fBSMI_K8S_ALTERNATIVE_PATH\fR, is mounted read-only at
+\fB/opt/setmy.info/alternative\fR, the mount point of
+.BR smi-alternative-location (1);
+an empty one links nothing.
 .PP
 Kubernetes runs on one machine, so the job directory is a directory of that machine:
 \fBSMI_K8S_VOLUME_PATH\fB/job-\fIUUID\fR is what the command wrote to
@@ -68,6 +107,12 @@ whose parent is then the volume path.
 The caller knows the directory before the job runs, and a command works on what an earlier one left
 there.
 .TP
+.BI -r " ROOT_SCRIPT"
+The root script of
+.BR smi-docker-command (1),
+a command of the image run as root before the root drop, default \fBSMI_K8S_ROOT_SCRIPT\fR or
+\fBtrue\fR.
+.TP
 .B -w
 Wait for the job to end, print its log to standard error and exit with its result.
 Without it the command returns when the job is created, which is how many jobs run in parallel.
@@ -88,12 +133,36 @@ EL policies take \fB/var/opt\fR for an equivalent of \fB/opt\fR and refuse a rul
 naming the \fB/opt\fR one to use instead, \fB"/opt/setmy.info/jobs(/.*)?"\fR for the default, which
 labels \fB/var/opt/setmy.info/jobs\fR too.
 .TP
+.B SMI_K8S_ALTERNATIVE_PATH
+The share of software on the host, mounted read-only at \fB/opt/setmy.info/alternative\fR, default
+\fB$(smi-var-location)/software\fR, typically \fB/var/opt/setmy.info/software\fR, with an \fBopt\fR
+directory in it, as described in
+.BR smi-alternative-activate (1).
+It is mounted with the \fBDirectoryOrCreate\fR type, so a node without it gets an empty one.
+On SELinux the container reads it with the type \fBcontainer_ro_file_t\fR,
+\fBsemanage fcontext -a -t container_ro_file_t "/opt/setmy.info/software(/.*)?"\fR and
+\fBrestorecon -R /var/opt/setmy.info/software\fR, or an NFS mount of it with
+\fB-o context=system_u:object_r:container_ro_file_t:s0\fR.
+.TP
+.B SMI_K8S_JOB_GROUP
+The group id the job directory is shared by, default the group of the caller, \fBid -g\fR; the caller
+has to be a member of it.
+A group of the caller alone, as the user private groups of EL and Debian are, keeps the job directory
+from other users.
+.TP
+.B SMI_K8S_CAPABILITIES
+The capabilities added to the container, default \fBAUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, SETGID,
+SETUID\fR, all others dropped: what \fBsudo\fR needs to switch to root, and what the root phase needs to
+link into /opt, install and change owners.
+They are root's only; the user of the image has none of them, and after the root drop no way to get them.
+Empty adds none, so sudo fails and everything runs as the user of the image.
+.TP
 .B SMI_K8S_RUN_AS_USER
 .TQ
 .B SMI_K8S_RUN_AS_GROUP
-The user and group ids of the command, default those of the caller, who owns the job directory, so
-the files are the caller's too.
-The command has no capabilities, so as \fB0\fR it can write only a job directory root owns.
+User and group ids instead of the \fBUSER\fR of the image, unset by default.
+The user needs the sudoers entry of the image, which names the image's user, so another id runs
+without the root phase.
 .TP
 .BR SMI_K8S_CPU_REQUEST ", " SMI_K8S_CPU_LIMIT
 CPU the job is given and may use at most, default \fB100m\fR and \fB1\fR, in Kubernetes quantities.
@@ -145,9 +214,18 @@ a Kubernetes error.
 What keeps a tool or an attacker in a job container away from the files of the other jobs:
 .TP
 .B Mount
-Only the own job directory is mounted, as a \fBsubPath\fR, and with no capabilities and no
-privilege escalation the container cannot mount anything else.
+Only the own job directory is mounted, as a \fBsubPath\fR, and the share read-only; without
+\fBSYS_ADMIN\fR even the root phase cannot mount anything else.
 No service account token is mounted.
+.TP
+.B Root phase
+Privilege escalation is allowed for \fBsudo\fR, a setuid program, and root has the capabilities of
+\fBSMI_K8S_CAPABILITIES\fR.
+\fBDAC_OVERRIDE\fR lets root read and write all files of the container, the job directory included,
+and a file root writes there is root's, which the caller cannot remove from a subdirectory.
+After the root drop the image has neither the sudoers file nor the sudo command, and the command runs
+as an ordinary user without capabilities.
+\fIROOT_SCRIPT\fR and the image are trusted, the command need not be.
 .TP
 .B System calls
 The pod runs with the \fBRuntimeDefault\fR seccomp profile of the container runtime, which shuts out
@@ -155,8 +233,8 @@ the system calls most kernel escapes go through.
 .TP
 .B Owner and mode
 .BR smi-k8s-job-dir (1)
-makes the job directory with mode \fB0700\fR for the caller and refuses a symbolic link or a directory
-of another user, so a job of another user cannot read it even out of its mount.
+makes the job directory with mode \fB2770\fR for the caller and the job group and refuses a symbolic
+link or a directory of another user, so a job of another user cannot read it even out of its mount.
 .TP
 .B SELinux
 On SELinux each job directory gets the type \fBcontainer_file_t\fR and a category pair of its own,
@@ -245,31 +323,37 @@ The users of the nodes need the same ids, so a file written on one node has the 
 others.
 .TP
 .B Pod Security
-The \fBbaseline\fR and \fBrestricted\fR Pod Security Standards refuse \fBhostPath\fR volumes, so the
-jobs are refused in a namespace that enforces them.
+The \fBbaseline\fR and \fBrestricted\fR Pod Security Standards refuse \fBhostPath\fR volumes, and
+\fBrestricted\fR privilege escalation too, so the jobs are refused in a namespace that enforces them.
 .PP
 A check of the mount by this command would see the machine
 .B kubectl
 runs on only, not the node the pod lands on, so the mount order of the kubelet is the safeguard.
 .SH EXAMPLES
 .PP
-List the root directory of an image; the output is in the job log:
+Show the user the command runs as; the output is in the job log:
 .IP
 .nf
-smi-k8s-job-apply -w alpine:3.21 ls -la /
+smi-k8s-job-apply -w setmyinfo/setmy-info-rocky-java-ci:latest id
 .fi
 .PP
 Write the output of a shell line into the job directory:
 .IP
 .nf
-smi-k8s-job-apply alpine:3.21 sh -c 'uname -a > uname.txt'
+smi-k8s-job-apply setmyinfo/setmy-info-rocky-java-ci:latest sh -c 'java -version 2> java.txt'
+.fi
+.PP
+Install as root first, with a root script of the image, then build as the user:
+.IP
+.nf
+smi-k8s-job-apply -w -r do-install-node setmyinfo/setmy-info-rocky-java-ci:latest mvn -v
 .fi
 .PP
 Run three in parallel, each in a job directory of its own:
 .IP
 .nf
 for HOST in example.com example.org example.net; do
-    smi-k8s-job-apply alpine:3.21 sh -c "nslookup ${HOST} > ${HOST}.txt"
+    smi-k8s-job-apply setmyinfo/setmy-info-rocky:latest sh -c "curl -sI https://${HOST} > ${HOST}.txt"
 done
 .fi
 .PP
@@ -277,15 +361,15 @@ Download, then unpack in the same job directory:
 .IP
 .nf
 DIR=$(smi-k8s-job-dir)
-smi-k8s-job-apply -w -d "${DIR}" curlimages/curl:latest curl -LfsS -o a.tar.gz https://example.com/a.tar.gz
-smi-k8s-job-apply -w -d "${DIR}" alpine:3.21 tar xzf a.tar.gz
+smi-k8s-job-apply -w -d "${DIR}" setmyinfo/setmy-info-rocky:latest curl -LfsS -o a.tar.gz https://example.com/a.tar.gz
+smi-k8s-job-apply -w -d "${DIR}" setmyinfo/setmy-info-rocky:latest tar xzf a.tar.gz
 ls "${DIR}"
 .fi
 .PP
 See the YAML without applying it:
 .IP
 .nf
-SMI_K8S_PRINT=1 smi-k8s-job-apply alpine:3.21 ls
+SMI_K8S_PRINT=1 smi-k8s-job-apply setmyinfo/setmy-info-rocky:latest ls
 .fi
 .SH AUTHOR
 .PP
@@ -304,4 +388,6 @@ Report smi-k8s-job-apply bugs to \fIinfo@setmy.info\fR
 .BR smi-k8s-location (1),
 .BR smi-k8s-jobs-location (1),
 .BR smi-k8s-home-jobs-location (1),
+.BR smi-docker-command (1),
+.BR smi-alternative-activate (1),
 .BR kubectl (1)

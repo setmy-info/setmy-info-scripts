@@ -1,0 +1,39 @@
+.TH smi-alternative-location "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-alternative-location \- Print the mount point of the alternative software share
+.SH SYNOPSIS
+.B smi-alternative-location
+.SH DESCRIPTION
+.PP
+.B smi-alternative-location
+prints the directory a share of software installed in advance is mounted at:
+\fBSMI_ALTERNATIVE_DIR\fR when it is set, otherwise \fB$(smi-location)/alternative\fR, typically
+\fB/opt/setmy.info/alternative\fR.
+The package ships that directory empty, as the mount point.
+.PP
+The share mirrors \fB/opt\fR one level down: \fB/opt/setmy.info/alternative/opt/jdk\fR is the JDK of the share.
+.BR smi-alternative-activate (1)
+links each entry of that \fBopt\fR directory into \fB/opt\fR.
+On the server the share is typically exported from \fB/var/opt/setmy.info/software\fR.
+.SH ENVIRONMENT
+.TP
+.B SMI_ALTERNATIVE_DIR
+Another mount point instead of the default.
+.SH EXAMPLES
+.PP
+.IP
+.nf
+ls "$(smi-alternative-location)/opt"
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-alternative-location bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-alternative-activate (1),
+.BR smi-docker-command (1),
+.BR smi-location (1)

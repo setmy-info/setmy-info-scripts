@@ -1,7 +1,13 @@
-# Job of smi-k8s-job-apply: SMI_K8S_COMMAND runs in SMI_K8S_IMAGE with its own directory
-# SMI_K8S_VOLUME_PATH/SMI_K8S_JOB_DIR of the host as /var/opt/setmy.info/job, its working directory.
-# The pod sees that directory only, not the other job directories; seccomp narrows its system calls
-# and the SELinux level, the one smi-k8s-job-dir gave the directory, keeps it from other job files.
+# Job of smi-k8s-job-apply. SMI_K8S_COMMAND is ROOT_SCRIPT COMMAND [PARAMETER ...] of smi-docker-command:
+# it runs smi-alternative-activate and ROOT_SCRIPT as root through sudo, takes sudo away and runs
+# COMMAND as the USER of SMI_K8S_IMAGE, which needs the SMI toolset, sudo and a NOPASSWD sudoers entry
+# of that USER. allowPrivilegeEscalation and the added capabilities are what sudo and the root phase
+# need; after it no sudo is left, and the user has no capabilities.
+# The job directory SMI_K8S_VOLUME_PATH/SMI_K8S_JOB_DIR of the host is /var/opt/setmy.info/job, the
+# working directory, shared through the group SMI_K8S_JOB_GROUP of the caller with umask 002; the share of
+# software SMI_K8S_ALTERNATIVE_PATH of the host is /opt/setmy.info/alternative, read-only.
+# The pod sees its own job directory only; seccomp narrows its system calls and the SELinux level, the
+# one smi-k8s-job-dir gave the directory, keeps it from other job files.
 # A line of an SMI_K8S_ variable that is set but empty is left out, so a limit is dropped by emptying it.
 apiVersion: batch/v1
 kind: Job
@@ -25,6 +31,7 @@ spec:
             automountServiceAccountToken: false
             runtimeClassName: ${SMI_K8S_RUNTIME_CLASS}
             securityContext:
+                supplementalGroups: [ ${SMI_K8S_JOB_GROUP} ]
                 seccompProfile:
                     type: RuntimeDefault
                 seLinuxOptions:
@@ -33,7 +40,8 @@ spec:
                 -   name: job
                     image: ${SMI_K8S_IMAGE}
                     imagePullPolicy: ${SMI_K8S_PULL_POLICY}
-                    command: ${SMI_K8S_COMMAND}
+                    command: [ /bin/sh, -c, 'umask 002 && exec smi-docker-command "$@"', smi-docker-command ]
+                    args: ${SMI_K8S_COMMAND}
                     workingDir: /var/opt/setmy.info/job
                     resources:
                         requests:
@@ -46,15 +54,23 @@ spec:
                     securityContext:
                         runAsUser: ${SMI_K8S_RUN_AS_USER}
                         runAsGroup: ${SMI_K8S_RUN_AS_GROUP}
-                        allowPrivilegeEscalation: false
+                        allowPrivilegeEscalation: true
                         capabilities:
                             drop: [ ALL ]
+                            add: [ ${SMI_K8S_CAPABILITIES} ]
                     volumeMounts:
                         -   name: jobs
                             mountPath: /var/opt/setmy.info/job
                             subPath: ${SMI_K8S_JOB_DIR}
+                        -   name: alternative
+                            mountPath: /opt/setmy.info/alternative
+                            readOnly: true
             volumes:
                 -   name: jobs
                     hostPath:
                         path: ${SMI_K8S_VOLUME_PATH}
                         type: Directory
+                -   name: alternative
+                    hostPath:
+                        path: ${SMI_K8S_ALTERNATIVE_PATH}
+                        type: DirectoryOrCreate

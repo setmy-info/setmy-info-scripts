@@ -33,8 +33,20 @@ mkdir -p /var/opt/${SMI_PROVIDER}/failed
 mkdir -p /var/opt/${SMI_PROVIDER}/failed/draft
 chown ${DEPLOY_USER_NAME}:${DEPLOY_USER_NAME} /var/opt/${SMI_PROVIDER}/incoming /var/opt/${SMI_PROVIDER}/incoming/draft
 chmod 0755 /var/opt/${SMI_PROVIDER}/incoming /var/opt/${SMI_PROVIDER}/incoming/draft
+# Job directories of smi-k8s-job-apply, mounted from the host into containers, so on SELinux they
+# need the container_file_t type a container may write; restorecon below applies the rule.
+JOBS_DIR=/var/opt/${SMI_PROVIDER}/jobs
+mkdir -p "${JOBS_DIR}"
+chmod 1777 "${JOBS_DIR}"
+if command -v semanage >/dev/null 2>&1; then
+    semanage fcontext -a -t container_file_t "${JOBS_DIR}(/.*)?" 2>/dev/null \
+        || semanage fcontext -m -t container_file_t "${JOBS_DIR}(/.*)?" 2>/dev/null || true
+fi
 if command -v restorecon >/dev/null 2>&1; then
     restorecon -R /var/opt/${SMI_PROVIDER} || true
+fi
+if ! command -v semanage >/dev/null 2>&1 && command -v chcon >/dev/null 2>&1; then
+    chcon -R -t container_file_t "${JOBS_DIR}" 2>/dev/null || true
 fi
 
 exit ${?}

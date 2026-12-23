@@ -1,80 +1,91 @@
 #!/bin/sh
 
 # Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
-# Applies the Kubernetes job YAML file of a name, with the given variables substituted into it.
-# Usage: smi-k8s-job-apply <JOB_NAME> [VARIABLE=VALUE ...]
-#
-# This is the lowest layer: it knows a job name, an image, a command with its parameters and
-# whatever other parameters the job YAML file of that name reads. smi-k8s-download and smi-k8s-run
-# are the layer above, which build those parameters for one kind of work.
-#
-# The job YAML file is found by smi-k8s-job-location, so the home jobs directory comes before the
-# system one. Only the variables named here and the defaults below are substituted, so a ${...}
-# that belongs to the container itself is left as it is written in the file.
-# Set SMI_K8S_PRINT to print the substituted YAML instead of applying it.
 
-JOB_NAME=${1}
-
-if [ -z "${JOB_NAME}" ]; then
-    echo "Usage: $0 <JOB_NAME> [VARIABLE=VALUE ...]" >&2
+usage() {
+    echo "Usage: smi-k8s-job-apply [-j JOB] [-n NAMESPACE] [-d JOB_ID|JOB_DIR] [-w] IMAGE COMMAND [PARAMETER ...]" >&2
     exit 1
-fi
-
-shift
-
-JOB_FILE_NAME=$(smi-k8s-job-location "${JOB_NAME}") || exit ${?}
-
-# A job YAML file carries the command as a single quoted YAML scalar, '${SMI_K8S_COMMAND}', where a
-# single quote of the command itself is written twice. The caller writes the command as the shell
-# of the container is to see it and this is where it is made safe to put in the file.
-escapeCommand() {
-    printf '%s' "${1}" | sed "s/'/''/g"
 }
 
-# Defaults every job YAML file can count on. A VARIABLE=VALUE argument overrides them.
-if [ -z "${SMI_K8S_JOB_NAME}" ]; then
-    SMI_K8S_JOB_NAME="${JOB_NAME}-$(smi-timestamp)"
-fi
+json() {
+    printf '%s\n' "${1}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/$(printf '\t')/\\\\t/g" \
+        | awk '{ printf "%s%s", (NR > 1 ? "\\n" : "\""), $0 } END { printf "\"" }'
+}
 
-if [ -z "${SMI_K8S_NAMESPACE}" ]; then
-    SMI_K8S_NAMESPACE=default
-fi
-
-if [ -n "${SMI_K8S_COMMAND}" ]; then
-    SMI_K8S_COMMAND=$(escapeCommand "${SMI_K8S_COMMAND}")
-fi
-
-export SMI_K8S_JOB_NAME SMI_K8S_NAMESPACE SMI_K8S_IMAGE SMI_K8S_COMMAND
-
-SUBSTITUTED_VARIABLES='${SMI_K8S_JOB_NAME} ${SMI_K8S_NAMESPACE} ${SMI_K8S_IMAGE} ${SMI_K8S_COMMAND}'
-
-for ARGUMENT in "$@"; do
-    case "${ARGUMENT}" in
-        [A-Za-z_]*=*)
-            ;;
-        *)
-            echo "Not a VARIABLE=VALUE argument: ${ARGUMENT}" >&2
-            exit 3
-            ;;
+SMI_K8S_JOB=${SMI_K8S_JOB:-hostpath}
+SMI_K8S_JOB_ID=
+WAIT=
+while getopts j:n:d:w OPTION; do
+    case "${OPTION}" in
+        j) SMI_K8S_JOB=${OPTARG} ;;
+        n) SMI_K8S_NAMESPACE=${OPTARG} ;;
+        d) SMI_K8S_JOB_ID=${OPTARG} ;;
+        w) WAIT=1 ;;
+        *) usage ;;
     esac
-    VARIABLE_NAME=${ARGUMENT%%=*}
-    VARIABLE_VALUE=${ARGUMENT#*=}
-    if [ "${VARIABLE_NAME}" = "SMI_K8S_COMMAND" ]; then
-        VARIABLE_VALUE=$(escapeCommand "${VARIABLE_VALUE}")
-    fi
-    export "${VARIABLE_NAME}=${VARIABLE_VALUE}"
-    SUBSTITUTED_VARIABLES="${SUBSTITUTED_VARIABLES} \${${VARIABLE_NAME}}"
 done
+shift $((OPTIND - 1))
+[ $# -ge 2 ] || usage
+JOB_FILE=$(smi-k8s-job-location "${SMI_K8S_JOB}") || exit 1
+
+SMI_K8S_IMAGE=${1}
+shift
+SMI_K8S_COMMAND=
+for PARAMETER in "$@"; do
+    SMI_K8S_COMMAND="${SMI_K8S_COMMAND:+${SMI_K8S_COMMAND}, }$(json "${PARAMETER}")"
+done
+SMI_K8S_COMMAND="[${SMI_K8S_COMMAND}]"
+RUN_ID=$({ cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen; } | tr 'A-Z' 'a-z') || exit 1
+JOB_ID=${SMI_K8S_JOB_ID%/}
+case "${JOB_ID}" in
+    */*) SMI_K8S_VOLUME_PATH=${JOB_ID%/*} ;;
+esac
+PREFIX=$(SMI_K8S_VOLUME_PATH=${SMI_K8S_VOLUME_PATH} smi-k8s-volume-location-prefix) || exit 1
+case "${JOB_ID#"${PREFIX}"}" in
+    */*) echo "Not a job directory, ${PREFIX}JOB_ID: ${SMI_K8S_JOB_ID}" >&2; exit 1 ;;
+esac
+JOB_PATH=$(SMI_K8S_VOLUME_PATH=${SMI_K8S_VOLUME_PATH} smi-k8s-job-dir "${JOB_ID#"${PREFIX}"}") || exit 1
+SMI_K8S_JOB_ID=${JOB_PATH#"${PREFIX}"}
+SMI_K8S_JOB_DIR=${JOB_PATH##*/}
+SMI_K8S_VOLUME_PATH=${JOB_PATH%/*}
+SMI_K8S_SELINUX_LEVEL=
+if command -v selinuxenabled > /dev/null 2>&1 && selinuxenabled; then
+    SMI_K8S_SELINUX_LEVEL=$(ls -Zd "${JOB_PATH}" | cut -d ' ' -f 1 | cut -d : -f 4-)
+fi
+SMI_K8S_JOB_NAME=smi-job-${RUN_ID}
+SMI_K8S_NAMESPACE=${SMI_K8S_NAMESPACE:-default}
+SMI_K8S_RUN_AS_USER=${SMI_K8S_RUN_AS_USER:-$(id -u)}
+SMI_K8S_RUN_AS_GROUP=${SMI_K8S_RUN_AS_GROUP:-$(id -g)}
+SMI_K8S_TTL=${SMI_K8S_TTL:-86400}
+SMI_K8S_DEADLINE=${SMI_K8S_DEADLINE-3600}
+SMI_K8S_CPU_REQUEST=${SMI_K8S_CPU_REQUEST-100m}
+SMI_K8S_CPU_LIMIT=${SMI_K8S_CPU_LIMIT-1}
+SMI_K8S_MEMORY_REQUEST=${SMI_K8S_MEMORY_REQUEST-128Mi}
+SMI_K8S_MEMORY_LIMIT=${SMI_K8S_MEMORY_LIMIT-1Gi}
+SMI_K8S_STORAGE_LIMIT=${SMI_K8S_STORAGE_LIMIT-1Gi}
+SMI_K8S_RUNTIME_CLASS=${SMI_K8S_RUNTIME_CLASS-}
+SMI_K8S_PULL_POLICY=${SMI_K8S_PULL_POLICY-Always}
+export SMI_K8S_JOB SMI_K8S_IMAGE SMI_K8S_COMMAND SMI_K8S_JOB_ID SMI_K8S_JOB_NAME SMI_K8S_JOB_DIR \
+    SMI_K8S_NAMESPACE SMI_K8S_VOLUME_PATH SMI_K8S_RUN_AS_USER SMI_K8S_RUN_AS_GROUP SMI_K8S_SELINUX_LEVEL SMI_K8S_TTL \
+    SMI_K8S_DEADLINE SMI_K8S_CPU_REQUEST SMI_K8S_CPU_LIMIT SMI_K8S_MEMORY_REQUEST SMI_K8S_MEMORY_LIMIT \
+    SMI_K8S_STORAGE_LIMIT SMI_K8S_RUNTIME_CLASS SMI_K8S_PULL_POLICY
+VARIABLES=$(env | sed -n 's/^\(SMI_K8S_[A-Za-z0-9_]*\)=.*/${\1}/p')
+EMPTY=$(env | sed -n 's/^\(SMI_K8S_[A-Za-z0-9_]*\)=$/-e \/\\${\1}\/d/p')
 
 if [ -n "${SMI_K8S_PRINT}" ]; then
-    # The start of a document, so that the output of several jobs printed one after the other is
-    # one YAML stream and not one document with the keys of the last job.
     echo "---"
-    envsubst "${SUBSTITUTED_VARIABLES}" < "${JOB_FILE_NAME}"
+    sed -e '' ${EMPTY} "${JOB_FILE}" | envsubst "${VARIABLES}"
     exit ${?}
 fi
+sed -e '' ${EMPTY} "${JOB_FILE}" | envsubst "${VARIABLES}" | kubectl apply -f - >&2 || exit 1
+echo "${JOB_PATH}"
+[ -n "${WAIT}" ] || exit 0
 
-echo "Applying k8s job: ${SMI_K8S_JOB_NAME} from ${JOB_FILE_NAME}"
-envsubst "${SUBSTITUTED_VARIABLES}" < "${JOB_FILE_NAME}" | kubectl apply -f -
-
-exit ${?}
+while :; do
+    STATE=$(kubectl -n "${SMI_K8S_NAMESPACE}" get job "${SMI_K8S_JOB_NAME}" -o jsonpath='{.status.conditions[?(@.status=="True")].type}') || exit 1
+    case " ${STATE} " in *" Complete "* | *" Failed "*) break ;; esac
+    sleep "${SMI_K8S_POLL:-2}"
+done
+kubectl -n "${SMI_K8S_NAMESPACE}" logs "job/${SMI_K8S_JOB_NAME}" >&2
+case " ${STATE} " in *" Complete "*) exit 0 ;; esac
+exit 2

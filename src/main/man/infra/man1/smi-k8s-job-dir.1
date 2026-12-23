@@ -16,7 +16,7 @@ exists already is printed as it is.
 It is how a caller knows where the results of a job are before the job runs: the printed path is
 given to the \fB-d\fR option of
 .BR smi-k8s-job-apply (1)
-or
+or as the \fIDIRECTORY\fR of
 .BR smi-k8s-download (1),
 and is read when they end.
 Those make the directory with this command when they are given no \fB-d\fR.
@@ -48,7 +48,7 @@ A directory of a new UUID, filled by downloads and read afterwards:
 .IP
 .nf
 DIR=$(smi-k8s-job-dir)
-smi-k8s-download -d "${DIR}" https://example.com/a.tar.gz
+smi-k8s-download "https://example.com/a.tar.gz:${DIR}"
 ls -l "${DIR}"
 .fi
 .PP

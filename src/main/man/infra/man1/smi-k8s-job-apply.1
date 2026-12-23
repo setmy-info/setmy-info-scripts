@@ -84,6 +84,9 @@ The directory has to exist: the job YAML file mounts it with the \fBDirectory\fR
 without it fails the pod instead of making an empty directory.
 Another path needs the same, \fBmkdir\fR and on SELinux
 \fBsemanage fcontext -a -t container_file_t "\fIPATH\fB(/.*)?"\fR and \fBrestorecon -R\fR.
+EL policies take \fB/var/opt\fR for an equivalent of \fB/opt\fR and refuse a rule of a /var/opt path,
+naming the \fB/opt\fR one to use instead, \fB"/opt/setmy.info/jobs(/.*)?"\fR for the default, which
+labels \fB/var/opt/setmy.info/jobs\fR too.
 .TP
 .B SMI_K8S_RUN_AS_USER
 .TQ
@@ -115,8 +118,17 @@ kernel, gVisor's user space kernel or a Kata virtual machine, so a kernel bug th
 reach the host kernel; for code that may be hostile.
 The RuntimeClass and its handler, \fBrunsc\fR or \fBkata\fR, have to be installed on the nodes.
 .TP
+.B SMI_K8S_PULL_POLICY
+The \fBimagePullPolicy\fR, default \fBAlways\fR: at each start the kubelet asks the registry for the
+digest of the tag and pulls only when it differs from the image it has, so \fB:latest\fR is the latest
+one and an unchanged image is not downloaded again.
+It needs the registry to answer; \fBIfNotPresent\fR uses an image that is there without asking, and
+empty leaves it to Kubernetes, which takes \fBAlways\fR for \fB:latest\fR or no tag and
+\fBIfNotPresent\fR otherwise.
+.TP
 .B SMI_K8S_TTL
-Seconds a finished job is kept, for its log, default \fB86400\fR.
+Seconds a finished job, succeeded or failed, is kept with its pod and log before Kubernetes deletes
+it, default \fB86400\fR, 24 hours.
 The job directory stays.
 .TP
 .B SMI_K8S_POLL

@@ -3,38 +3,46 @@
 smi-k8s-download \- Download URL-s with curl in Kubernetes jobs, in parallel
 .SH SYNOPSIS
 .B smi-k8s-download
-.RB [ -d
-.IR JOB_ID | JOB_DIR ]
-.RB [ -o
-.IR FILE_NAME ]
-.I URL
-.RB [[ -o
-.IR FILE_NAME ]
-.I URL
-.IR ...]
+.IR URL [: DIRECTORY [: FILE_NAME ]]
+.I ...
 .SH DESCRIPTION
 .PP
 .B smi-k8s-download
 is an upper layer on
 .BR smi-k8s-job-apply (1):
-it runs
+each argument is one download, run by
 .BR curl (1)
-in a container, one Kubernetes job per URL, all of them at the same time.
-Each download gets a job directory of its own and writes the file there as \fIFILE_NAME\fR, as
-\fBcurl -o\fR does, or by the last part of the URL path without \fB-o\fR.
-\fIFILE_NAME\fR may have directories, which are created; it may not leave the job directory.
-.PP
-With \fB-d\fR all downloads write into that one job directory, an id or a path of
+in a container of a Kubernetes job of its own, and all of them run at the same time.
+It waits for all of them and prints the path of each file; a failed download prints its URL and its
+job log to standard error.
+.SS The arguments
+.TP
+.I URL
+What to download, passed to curl as it is.
+.TP
+.I DIRECTORY
+The job directory the file is written into, as printed by
 .BR smi-k8s-job-dir (1),
-so the caller knows where the files are before they arrive.
+\fB$(smi-k8s-volume-location-prefix)\fIJOB_ID\fR.
+It is the only directory the container of the download sees, at
+.BR /var/opt/setmy.info/job .
+Downloads of the same \fIDIRECTORY\fR write into the same job directory.
+Without it the download gets a job directory of a new UUID, printed with the file.
+A directory that is not a job directory is refused.
+.TP
+.I FILE_NAME
+The name the file is written as in the job directory; it may have directories, which are created, and
+may not leave the job directory.
+Without it the last part of the URL path is the name.
 .PP
-It waits for all of them and prints the path of each file on the volume, such as
-\fB/var/opt/setmy.info/jobs/job-\fIUUID\fB/\fIFILE_NAME\fR.
-A failed download prints its URL and its job log to standard error.
+The separator before \fIDIRECTORY\fR is the last colon followed by a slash, so a URL with a port
+needs no escaping: \fBhttps://host:8443/a/b.tar.gz:/var/opt/setmy.info/jobs/job-1:b.tgz\fR is the URL
+\fBhttps://host:8443/a/b.tar.gz\fR into the job directory \fB/var/opt/setmy.info/jobs/job-1\fR as
+\fBb.tgz\fR.
 .PP
-The volume is chosen as in
+The volume and the limits are those of
 .BR smi-k8s-job-apply (1),
-with \fBSMI_K8S_JOB\fR, \fBSMI_K8S_VOLUME_PATH\fR and the rest.
+with \fBSMI_K8S_VOLUME_PATH\fR and the rest.
 .SH ENVIRONMENT
 .TP
 .B SMI_K8S_DOWNLOAD_IMAGE
@@ -47,24 +55,25 @@ The curl options, default \fB-L --fail --silent --show-error --create-dirs\fR.
 0 when every file arrived, 2 when any did not, 1 on a usage error.
 .SH EXAMPLES
 .PP
-Two files, the second under a name of its own:
-.IP
-.nf
-smi-k8s-download https://example.com/a.tar.gz -o b.zip https://example.com:8443/files/b
-.fi
-.PP
-The same into job directories under /srv/jobs of this machine:
-.IP
-.nf
-SMI_K8S_VOLUME_PATH=/srv/jobs smi-k8s-download https://example.com/a.tar.gz -o b.zip https://example.com:8443/files/b
-.fi
-.PP
-Into a job directory known in advance:
+Two files into one job directory made in advance, the second under a name of its own:
 .IP
 .nf
 DIR=$(smi-k8s-job-dir)
-smi-k8s-download -d "${DIR}" https://example.com/a.tar.gz -o b.zip https://example.com:8443/files/b
+smi-k8s-download "https://example.com/a.tar.gz:${DIR}" "https://example.com:8443/files/b:${DIR}:b.zip"
 ls "${DIR}"
+.fi
+.PP
+The job directory of an id of the caller's own:
+.IP
+.nf
+DIR=$(smi-k8s-job-dir release-0.180.0)
+smi-k8s-download "https://example.com/a.tar.gz:${DIR}:dist/a.tar.gz"
+.fi
+.PP
+Each URL into a job directory of its own, the paths printed:
+.IP
+.nf
+smi-k8s-download https://example.com/a.tar.gz https://example.com/b.zip
 .fi
 .SH AUTHOR
 .PP
@@ -77,5 +86,6 @@ Report smi-k8s-download bugs to \fIinfo@setmy.info\fR
 .PP
 .BR smi-k8s-job-apply (1),
 .BR smi-k8s-job-dir (1),
+.BR smi-k8s-volume-location-prefix (1),
 .BR smi-download (1),
 .BR curl (1)

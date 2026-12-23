@@ -11,9 +11,9 @@ builds the path of a Kubernetes job YAML file from a job name and prints it.
 The name carries no
 .I .yaml
 extension:
-.B curl
+.B hostpath
 is the name of the file
-.IR curl.yaml .
+.IR hostpath.yaml .
 .PP
 Two directories are searched and the first file found is the one printed:
 .IP 1. 4
@@ -38,13 +38,13 @@ No job name was given.
 Neither directory has a file of that name.
 .SH EXAMPLES
 .PP
-Print the path of the installed curl job:
+Print the path of the installed hostpath job:
 .IP
-smi-k8s-job-location curl
+smi-k8s-job-location hostpath
 .PP
 Read the job that would be applied, whichever of the two directories it comes from:
 .IP
-cat $(smi-k8s-job-location curl)
+cat $(smi-k8s-job-location hostpath)
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.
@@ -57,5 +57,4 @@ Report smi-k8s-job-location bugs to \fIinfo@setmy.info\fR
 .BR smi-k8s-job-apply (1),
 .BR smi-k8s-jobs-location (1),
 .BR smi-k8s-home-jobs-location (1),
-.BR smi-k8s-download (1),
-.BR smi-k8s-run (1)
+.BR smi-k8s-download (1)

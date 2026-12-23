@@ -1,0 +1,42 @@
+.TH smi-k8s-volume-location "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-volume-location \- Print the directory of the Kubernetes job directories
+.SH SYNOPSIS
+.B smi-k8s-volume-location
+.SH DESCRIPTION
+.PP
+.B smi-k8s-volume-location
+prints the directory the job directories of
+.BR smi-k8s-job-dir (1)
+are made in and the
+.B hostpath
+job of
+.BR smi-k8s-job-apply (1)
+mounts them from: \fBSMI_K8S_VOLUME_PATH\fR when it is set, otherwise \fB$(smi-var-location)/jobs\fR,
+typically \fB/var/opt/setmy.info/jobs\fR.
+It is the one place of that default for the job commands and the build checks; the RPM and deb install
+scripts, which make the directory, write it out themselves, so they depend on no command of the
+package.
+.SH ENVIRONMENT
+.TP
+.B SMI_K8S_VOLUME_PATH
+Another directory instead of the default.
+.SH EXAMPLES
+.PP
+.IP
+.nf
+ls "$(smi-k8s-volume-location)"
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-volume-location bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-k8s-volume-location-prefix (1),
+.BR smi-k8s-job-dir (1),
+.BR smi-k8s-job-apply (1),
+.BR smi-var-location (1)

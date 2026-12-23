@@ -1,0 +1,39 @@
+.TH smi-k8s-volume-location-prefix "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-volume-location-prefix \- Print the volume path prefix of the job directories, up to the id
+.SH SYNOPSIS
+.B smi-k8s-volume-location-prefix
+.SH DESCRIPTION
+.PP
+.B smi-k8s-volume-location-prefix
+prints \fB$(smi-k8s-volume-location)/job-\fR, typically \fB/var/opt/setmy.info/jobs/job-\fR: the path of
+every job directory without its id.
+.BR smi-k8s-job-dir (1)
+appends the id to it, and
+.BR smi-k8s-job-apply (1)
+takes it off a path given to \fB-d\fR, so it is the one place of the form of a job directory.
+A caller appends an id of its own to know the job directory of that id.
+.SH ENVIRONMENT
+.TP
+.B SMI_K8S_VOLUME_PATH
+As in
+.BR smi-k8s-volume-location (1).
+.SH EXAMPLES
+.PP
+The directory of the id release-0.180.0, without making it:
+.IP
+.nf
+echo "$(smi-k8s-volume-location-prefix)release-0.180.0"
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-volume-location-prefix bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-k8s-volume-location (1),
+.BR smi-k8s-job-dir (1),
+.BR smi-k8s-job-apply (1)

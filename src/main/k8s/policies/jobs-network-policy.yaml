@@ -1,0 +1,49 @@
+# Network policy of the pods of smi-k8s-job-apply, the ones labelled smi-job, applied into the namespace
+# of the jobs: kubectl apply -n NAMESPACE -f $(smi-k8s-location)/policies/jobs-network-policy.yaml
+# Nothing may connect to them. They may reach the cluster DNS and the public internet only, not the
+# private, link local and shared address ranges, so not the NFS server, the nodes and their kubelets,
+# the Kubernetes API, other pods and services, nor a cloud metadata endpoint.
+# A job that has to reach a private address, such as an internal download server, needs an ipBlock
+# of its own added to the egress list. The CNI plugin has to enforce NetworkPolicy, as Calico and
+# Cilium do and flannel alone does not.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+    name: smi-jobs
+spec:
+    podSelector:
+        matchExpressions:
+            -   key: smi-job
+                operator: Exists
+    policyTypes:
+        - Ingress
+        - Egress
+    egress:
+        -   to:
+                -   namespaceSelector:
+                        matchLabels:
+                            kubernetes.io/metadata.name: kube-system
+                    podSelector:
+                        matchLabels:
+                            k8s-app: kube-dns
+            ports:
+                -   protocol: UDP
+                    port: 53
+                -   protocol: TCP
+                    port: 53
+        -   to:
+                -   ipBlock:
+                        cidr: 0.0.0.0/0
+                        except:
+                            - 10.0.0.0/8
+                            - 172.16.0.0/12
+                            - 192.168.0.0/16
+                            - 100.64.0.0/10
+                            - 169.254.0.0/16
+                            - 127.0.0.0/8
+                -   ipBlock:
+                        cidr: ::/0
+                        except:
+                            - fc00::/7
+                            - fe80::/10
+                            - ::1/128

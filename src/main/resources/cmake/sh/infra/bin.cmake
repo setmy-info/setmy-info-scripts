@@ -14,7 +14,9 @@ INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-jobs-location"              DEST
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-home-jobs-location"         DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-job-location"               DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-job-apply"                  DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-job-dir"                    DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-volume-location"            DESTINATION bin)
+INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-volume-location-prefix"     DESTINATION bin)
 INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-download"                   DESTINATION bin)
-INSTALL(PROGRAMS "${BINARY_OUTPUT_PATH}/smi-k8s-run"                        DESTINATION bin)
 
 # PLACEHOLDER-END #

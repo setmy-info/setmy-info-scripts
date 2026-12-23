@@ -123,6 +123,13 @@ if [ ! -d "/var/opt/setmy.info" ]; then
     FAILED=1
 fi
 
+JOBS_DIR=$(PATH="$CHECK_DIR/bin:$PATH" "$CHECK_DIR/bin/smi-k8s-volume-location")
+echo "Checking directory: ${JOBS_DIR}"
+if [ ! -d "${JOBS_DIR}" ]; then
+    echo "Error: ${JOBS_DIR} does not exist"
+    FAILED=1
+fi
+
 # Check matching commands output
 #check_command_output "base64encode" "test" "dGVzdA==" || FAILED=1
 #check_command_output "base64decode" "dGVzdA==" "test" || FAILED=1
@@ -135,6 +142,8 @@ check_command_output "smi-etc-location" "" "$CHECK_DIR/etc" || FAILED=1
 check_command_output "smi-lib-location" "" "$CHECK_DIR/lib" || FAILED=1
 check_command_output "smi-man-location" "" "$CHECK_DIR/man" || FAILED=1
 check_command_output "smi-var-location" "" "/var/opt/setmy.info" || FAILED=1
+check_command_output "smi-k8s-volume-location" "" "/var/opt/setmy.info/jobs" || FAILED=1
+check_command_output "smi-k8s-volume-location-prefix" "" "/var/opt/setmy.info/jobs/job-" || FAILED=1
 check_command_output "smi-temp-location" "" "/tmp/setmy.info" || FAILED=1
 check_command_output "smi-home-location" "" "$HOME/.setmy.info" || FAILED=1
 check_command_output "smi-home-packages-location" "" "$HOME/.setmy.info/packages" || FAILED=1

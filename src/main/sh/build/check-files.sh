@@ -188,7 +188,7 @@ check_command_output "smi-next-version" "minor 1.2.0-rc.1" "1.2.0" || FAILED=1
 # SMI Version and Provider (from base.sh)
 # Note: These values should match what is in src/main/sh/lib/base.sh (or target/Release/build/lib/base.sh)
 # Based on previous inspection, PROVIDER=setmy.info and VERSION=0.102.0
-check_command_output "smi-version" "" "0.180.0" || FAILED=1
+check_command_output "smi-version" "" "0.181.0" || FAILED=1
 
 # Deprecated location scripts
 check_command_output "smi-config" "" "/opt/setmy.info/etc/localhost/config" || FAILED=1

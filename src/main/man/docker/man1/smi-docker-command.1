@@ -13,8 +13,12 @@ is designed to be run inside a Docker container (or similar environment) to mana
 .PP
 The process is:
 .IP 1.
-Executes \fIAS_ROOT_USER_SCRIPT\fR using \fBsudo\fR. This is typically used for administrative tasks like installing packages. It uses \fBsmi-docker-root-once\fR to perform the task and then remove \fBsudo\fR rights.
+Runs \fBsmi-alternative-activate\fR as root, which links the software of a share mounted at
+\fB$(smi-alternative-location)\fR into \fB/opt\fR and does nothing without one. \fBSMI_ALTERNATIVE_DIR\fR is passed
+on to it, as \fBsudo\fR clears the environment. Its failure does not stop the next step.
 .IP 2.
+Executes \fIAS_ROOT_USER_SCRIPT\fR using \fBsudo\fR. This is typically used for administrative tasks like installing packages. It uses \fBsmi-docker-root-once\fR to perform the task and then remove \fBsudo\fR rights.
+.IP 3.
 Executes \fIAS_RESTRICTED_USER_SCRIPT\fR with the remaining \fIARGUMENTS\fR as the current (restricted) user.
 .SH AUTHOR
 .PP
@@ -24,4 +28,6 @@ Command written by Imre Tabur.
 Report smi-docker-command bugs to \fIinfo@setmy.info\fR
 .SH "SEE ALSO"
 .PP
-.BR smi-docker-root-once (1)
+.BR smi-docker-root-once (1),
+.BR smi-alternative-activate (1),
+.BR smi-alternative-location (1)

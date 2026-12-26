@@ -1,0 +1,45 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+[ $# -gt 0 ] || { echo "Usage: smi-k8s-download URL[:DIRECTORY[:FILE_NAME]] ..." >&2; exit 1; }
+WORK_DIR=$(mktemp -d) || exit 1
+trap 'rm -rf "${WORK_DIR}"' EXIT
+trap 'exit 1' HUP INT TERM
+COUNT=0
+for DOWNLOAD in "$@"; do
+    URL=${DOWNLOAD%:/*}
+    TARGET=/${DOWNLOAD##*:/}
+    case "${URL}" in
+        *://*) ;;
+        *) URL=${DOWNLOAD}; TARGET= ;;
+    esac
+    DIRECTORY=${TARGET%%:*}
+    FILE_NAME=${TARGET#"${DIRECTORY}"}
+    FILE_NAME=${FILE_NAME#:}
+    FILE_NAME=${FILE_NAME:-$(basename "${URL%%[?#]*}")}
+    case "/${FILE_NAME}/" in
+        //* | */../* | */./*) echo "Not a relative file name: ${FILE_NAME}" >&2; exit 1 ;;
+    esac
+    printf '%s\n%s\n' "${URL}" "${FILE_NAME}" > "${WORK_DIR}/${COUNT}"
+    smi-k8s-job-apply -w ${DIRECTORY:+-d "${DIRECTORY}"} "${SMI_K8S_DOWNLOAD_IMAGE:-setmyinfo/setmy-info-rocky:latest}" \
+        curl ${SMI_K8S_DOWNLOAD_OPTIONS:--L --fail --silent --show-error --create-dirs} -o "${FILE_NAME}" "${URL}" \
+        > "${WORK_DIR}/${COUNT}.dir" 2> "${WORK_DIR}/${COUNT}.log" &
+    echo ${!} >> "${WORK_DIR}/${COUNT}"
+    COUNT=$((COUNT + 1))
+done
+
+FAILED=0
+INDEX=0
+while [ ${INDEX} -lt ${COUNT} ]; do
+    { read -r URL; read -r FILE_NAME; read -r PID; } < "${WORK_DIR}/${INDEX}"
+    if wait "${PID}"; then
+        echo "$(cat "${WORK_DIR}/${INDEX}.dir")/${FILE_NAME}"
+    else
+        FAILED=2
+        echo "Download failed: ${URL}" >&2
+        cat "${WORK_DIR}/${INDEX}.log" >&2
+    fi
+    INDEX=$((INDEX + 1))
+done
+exit ${FAILED}

@@ -1,0 +1,12 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+if [ -z "${SMI_HOME_K8S_JOBS_DIR}" ]; then
+    SMI_HOME_LOCATION=$(smi-home-location)
+    SMI_HOME_K8S_JOBS_DIR="${SMI_HOME_LOCATION}/k8s/jobs"
+fi
+
+echo "${SMI_HOME_K8S_JOBS_DIR}"
+
+exit 0

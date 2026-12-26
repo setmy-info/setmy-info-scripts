@@ -116,10 +116,29 @@ if [ ! -L "/etc/profile.d/setmy-info.sh" ]; then
     FAILED=1
 fi
 
+echo "Checking directory: /var/opt/setmy.info/software"
+if [ ! -d "/var/opt/setmy.info/software" ]; then
+    echo "Error: /var/opt/setmy.info/software does not exist"
+    FAILED=1
+fi
+
+echo "Checking directory: /opt/setmy.info/alternative"
+if [ ! -d "/opt/setmy.info/alternative" ]; then
+    echo "Error: /opt/setmy.info/alternative does not exist"
+    FAILED=1
+fi
+
 # Check /var/opt/setmy.info directory
 echo "Checking directory: /var/opt/setmy.info"
 if [ ! -d "/var/opt/setmy.info" ]; then
     echo "Error: /var/opt/setmy.info does not exist"
+    FAILED=1
+fi
+
+JOBS_DIR=$(PATH="$CHECK_DIR/bin:$PATH" "$CHECK_DIR/bin/smi-k8s-volume-location")
+echo "Checking directory: ${JOBS_DIR}"
+if [ ! -d "${JOBS_DIR}" ]; then
+    echo "Error: ${JOBS_DIR} does not exist"
     FAILED=1
 fi
 
@@ -135,6 +154,9 @@ check_command_output "smi-etc-location" "" "$CHECK_DIR/etc" || FAILED=1
 check_command_output "smi-lib-location" "" "$CHECK_DIR/lib" || FAILED=1
 check_command_output "smi-man-location" "" "$CHECK_DIR/man" || FAILED=1
 check_command_output "smi-var-location" "" "/var/opt/setmy.info" || FAILED=1
+check_command_output "smi-alternative-location" "" "/opt/setmy.info/alternative" || FAILED=1
+check_command_output "smi-k8s-volume-location" "" "/var/opt/setmy.info/jobs" || FAILED=1
+check_command_output "smi-k8s-volume-location-prefix" "" "/var/opt/setmy.info/jobs/job-" || FAILED=1
 check_command_output "smi-temp-location" "" "/tmp/setmy.info" || FAILED=1
 check_command_output "smi-home-location" "" "$HOME/.setmy.info" || FAILED=1
 check_command_output "smi-home-packages-location" "" "$HOME/.setmy.info/packages" || FAILED=1
@@ -165,11 +187,21 @@ check_command_output "smi-source-modules-location" "" "$CHECK_DIR/lib/source-mod
 
 # SMI Include helper
 check_command_output "smi-include" "base.sh" "$CHECK_DIR/lib/base.sh" || FAILED=1
+check_command_output "smi-include" "semver.sh" "$CHECK_DIR/lib/semver.sh" || FAILED=1
+
+# Semantic version levels, with the version given, so that no project directory is needed
+check_command_output "smi-next-version" "major 1.2.3" "2.0.0" || FAILED=1
+check_command_output "smi-next-version" "minor 1.2.3" "1.3.0" || FAILED=1
+check_command_output "smi-next-version" "patch 1.2.3" "1.2.4" || FAILED=1
+check_command_output "smi-next-version" "MAJOR 1.2.3" "2.0.0" || FAILED=1
+# A pre-release is released as the version it precedes
+check_command_output "smi-next-version" "patch 1.2.3-rc.1" "1.2.3" || FAILED=1
+check_command_output "smi-next-version" "minor 1.2.0-rc.1" "1.2.0" || FAILED=1
 
 # SMI Version and Provider (from base.sh)
 # Note: These values should match what is in src/main/sh/lib/base.sh (or target/Release/build/lib/base.sh)
 # Based on previous inspection, PROVIDER=setmy.info and VERSION=0.102.0
-check_command_output "smi-version" "" "0.179.0" || FAILED=1
+check_command_output "smi-version" "" "0.180.0" || FAILED=1
 
 # Deprecated location scripts
 check_command_output "smi-config" "" "/opt/setmy.info/etc/localhost/config" || FAILED=1

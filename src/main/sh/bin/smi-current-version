@@ -1,0 +1,36 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -eu
+
+. "$(smi-include project.sh)"
+. "$(smi-include semver.sh)"
+
+VERSION_FILE_NAME=./.new-version
+
+usage() {
+    echo "Usage: smi-current-version  (in the root folder of a project that has a .new-version file)" >&2
+    exit 1
+}
+
+main() {
+    [ $# -eq 0 ] || usage
+    if [ ! -f "${VERSION_FILE_NAME}" ]; then
+        echo "No ${VERSION_FILE_NAME} file in $(pwd)" >&2
+        exit 2
+    fi
+    . "${VERSION_FILE_NAME}"
+    if ! command -v doVersionRead > /dev/null 2>&1; then
+        echo "No doVersionRead function in ${VERSION_FILE_NAME}" >&2
+        exit 3
+    fi
+    CURRENT_VERSION=$(doVersionRead)
+    if ! isSemanticVersion "${CURRENT_VERSION}"; then
+        echo "Not a semantic version: ${CURRENT_VERSION}" >&2
+        exit 4
+    fi
+    echo "${CURRENT_VERSION}"
+}
+
+main "$@"

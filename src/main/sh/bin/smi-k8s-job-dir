@@ -1,0 +1,22 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+JOB_ID=${1:-$({ cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen; } | tr 'A-Z' 'a-z')}
+case "${JOB_ID}" in
+    "" | */* | .*) echo "Usage: smi-k8s-job-dir [JOB_ID], JOB_ID without / and not starting with ." >&2; exit 1 ;;
+esac
+JOB_DIR="$(smi-k8s-volume-location-prefix)${JOB_ID}"
+[ -L "${JOB_DIR}" ] && { echo "A symbolic link, not a job directory: ${JOB_DIR}" >&2; exit 1; }
+mkdir -m 0700 "${JOB_DIR}" 2>/dev/null || [ -d "${JOB_DIR}" ] || { echo "Cannot make: ${JOB_DIR}" >&2; exit 1; }
+[ -n "$(find "${JOB_DIR}" -prune -user "$(id -u)")" ] || { echo "Not owned by $(id -un): ${JOB_DIR}" >&2; exit 1; }
+chgrp "${SMI_K8S_JOB_GROUP:-$(id -g)}" "${JOB_DIR}" && chmod 2770 "${JOB_DIR}" || exit 1
+if command -v selinuxenabled > /dev/null 2>&1 && selinuxenabled; then
+    SUM=$(printf '%s' "${JOB_ID}" | cksum | cut -d ' ' -f 1)
+    C1=$((SUM % 1024))
+    C2=$((SUM / 1024 % 1023))
+    [ ${C2} -lt ${C1} ] || C2=$((C2 + 1))
+    [ ${C1} -lt ${C2} ] && LEVEL=s0:c${C1},c${C2} || LEVEL=s0:c${C2},c${C1}
+    chcon -R -t container_file_t -l "${LEVEL}" "${JOB_DIR}" || exit 1
+fi
+echo "${JOB_DIR}"

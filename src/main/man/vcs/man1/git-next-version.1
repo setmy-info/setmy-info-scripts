@@ -1,0 +1,61 @@
+.TH git-next-version "1" "December 2026" "SMI Toolset" "SMI Git Command"
+.SH NAME
+git-next-version \- start the next version of the project at a semantic version level, in a git flow feature branch
+.SH SYNOPSIS
+.B git next-version
+.IR major | minor | patch
+.SH DESCRIPTION
+.PP
+The \fBgit next-version\fR command starts a new version of the project without naming it: the level says what
+kind of release it is, and the version is computed from the one the project has now.
+.IP 1. 4
+\fBsmi-current-version\fR(1) reads the version of the project, by the \fBdoVersionRead\fR function of its
+\fB.new-version\fR file.
+.IP 2. 4
+\fBsmi-next-version\fR(1) computes the next version of that level: \fBmajor\fR of \fB1.2.3\fR is \fB2.0.0\fR,
+\fBminor\fR is \fB1.3.0\fR, \fBpatch\fR is \fB1.2.4\fR.
+.IP 3. 4
+Both are printed, as \fBCurrent version:\fR and \fBNext version:\fR, before anything is changed.
+.IP 4. 4
+\fBgit new-version\fR(1) is run with the computed version, which starts the feature branch
+\fBnew-version-\fINEW_VERSION\fR, changes the version markers of the project, adds them and commits and
+pushes them.
+.PP
+The feature is not finished, exactly as with \fBgit-new-version\fR(1): the branch stays ready to merge.
+.PP
+It is run in the project root, with git flow initialized there. It stops on the first failing step, and it
+stops before creating a branch when the project has no \fB.new-version\fR file, when that file has no
+\fBdoVersionRead\fR function, or when the level is not \fBmajor\fR, \fBminor\fR or \fBpatch\fR.
+.PP
+Git runs it as a subcommand because the executable \fBgit-next-version\fR is in the \fBPATH\fR.
+.SH EXAMPLES
+.PP
+A compatible release with new work in it, from 0.179.0:
+.PP
+.nf
+.RS
+$ git next\-version minor
+Current version: 0.179.0
+Next version: 0.180.0
+Executing: git new\-version 0.180.0
+.RE
+.fi
+.PP
+A release of fixes only is \fBgit next-version patch\fR, and a release that is not compatible with the one
+before it is \fBgit next-version major\fR. A version that is not the next one of any level, a pre-release such
+as \fB1.0.0-rc.1\fR, is given to \fBgit new-version\fR(1) by hand.
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR git-new-version (1),
+.BR smi-next-version (1),
+.BR smi-current-version (1),
+.BR smi-new-version (1),
+.BR git-save (1),
+.BR git-flow (1)

@@ -3,6 +3,7 @@ MESSAGE("-- docker bin.cmake")
 
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-docker-command"   DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-docker-root-once" DESTINATION bin)
+INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-alternative-activate" DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-docker-prepare"   DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-docker-build"     DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-docker-push"      DESTINATION bin)

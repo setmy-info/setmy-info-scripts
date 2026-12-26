@@ -14,6 +14,13 @@ argument, or with one that is no semantic version, it prints the usage and exits
 The project says which files hold its version in the file \fB.new-version\fR of that folder, a shell file
 that the command includes. The command then calls its function \fBdoVersionChange\fR with \fINEW_VERSION\fR.
 It stops on the first failing command.
+.PP
+The same file also says where the version is read from, in its \fBdoVersionRead\fR function, which
+\fBsmi-current-version\fR(1) calls. The version a project has and the version it is given therefore live in
+one file of the project.
+.PP
+\fINEW_VERSION\fR is checked with \fBisSemanticVersion\fR of the library \fBsemver.sh\fR, described in
+\fBsmi-next-version\fR(1), which is where the rules of semantic versioning live for the whole toolset.
 .SH "THE .new-version FILE"
 .PP
 \fBdoVersionChange\fR gets the new version as \fB$1\fR and changes every version marker of the project. The
@@ -51,5 +58,8 @@ Report bugs to \fIimre.tabur@mail.ee\fR
 .SH "SEE ALSO"
 .PP
 .BR git-new-version (1),
+.BR smi-current-version (1),
+.BR smi-next-version (1),
+.BR git-next-version (1),
 .BR smi-project-cleanup (1),
 .BR sed (1)

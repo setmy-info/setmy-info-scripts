@@ -1,0 +1,27 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+JOB_NAME=${1}
+
+if [ -z "${JOB_NAME}" ]; then
+    echo "Usage: $0 <JOB_NAME>" >&2
+    exit 1
+fi
+
+HOME_JOB_FILE_NAME="$(smi-k8s-home-jobs-location)/${JOB_NAME}.yaml"
+SYSTEM_JOB_FILE_NAME="$(smi-k8s-jobs-location)/${JOB_NAME}.yaml"
+
+if [ -f "${HOME_JOB_FILE_NAME}" ]; then
+    echo "${HOME_JOB_FILE_NAME}"
+    exit 0
+fi
+
+if [ -f "${SYSTEM_JOB_FILE_NAME}" ]; then
+    echo "${SYSTEM_JOB_FILE_NAME}"
+    exit 0
+fi
+
+echo "No such k8s job: ${JOB_NAME}, neither ${HOME_JOB_FILE_NAME} nor ${SYSTEM_JOB_FILE_NAME}" >&2
+
+exit 2

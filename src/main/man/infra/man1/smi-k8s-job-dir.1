@@ -1,0 +1,78 @@
+.TH smi-k8s-job-dir "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-job-dir \- Make a job directory of an id or of a new UUID and print its path
+.SH SYNOPSIS
+.B smi-k8s-job-dir
+.RI [ JOB_ID ]
+.SH DESCRIPTION
+.PP
+.B smi-k8s-job-dir
+makes \fB$(smi-k8s-volume-location-prefix)\fIJOB_ID\fR, typically
+\fB/var/opt/setmy.info/jobs/job-\fIJOB_ID\fR, and prints its path.
+Without \fIJOB_ID\fR a new UUID is the id.
+\fIJOB_ID\fR may be any name without \fB/\fR that does not start with \fB.\fR, and a directory that
+exists already is printed as it is.
+.PP
+It is how a caller knows where the results of a job are before the job runs: the printed path is
+given to the \fB-d\fR option of
+.BR smi-k8s-job-apply (1)
+or as the \fIDIRECTORY\fR of
+.BR smi-k8s-download (1),
+and is read when they end.
+Those make the directory with this command when they are given no \fB-d\fR.
+.PP
+The directory is given the group \fBSMI_K8S_JOB_GROUP\fR, or the caller's, and mode \fB2770\fR, also
+when it exists: the caller and the group may use it, and what is made in it takes the group.
+A symbolic link, or a directory of another user, is refused, so no one can make the directory of an
+id in advance to read what a job writes there.
+On SELinux the directory, and what it holds, gets the type \fBcontainer_file_t\fR and a category
+pair made of the id, \fBs0:c\fIN\fB,c\fIM\fR, which
+.BR smi-k8s-job-apply (1)
+gives the pod as well, so a job can reach the files of its own directory only.
+.PP
+The directory belongs to the caller; the job runs as the user of its image, in the group, so the files
+the job writes are the user's of the image and the group's, and the caller reaches them through the
+group.
+The RPM and deb packages make \fB/var/opt/setmy.info/jobs\fR writable for all users, with the sticky
+bit of /tmp, so a user cannot remove the job directory of another.
+.SH ENVIRONMENT
+.TP
+.B SMI_K8S_VOLUME_PATH
+The directory of the job directories instead of the default of
+.BR smi-k8s-volume-location (1).
+.TP
+.B SMI_K8S_JOB_GROUP
+The group of the directory instead of the caller's, one the caller is a member of.
+.SH EXIT STATUS
+.PP
+0 when the directory exists and its path was printed, 1 on a bad \fIJOB_ID\fR, a link or a directory
+of another user, or when it cannot be made or labelled.
+.SH EXAMPLES
+.PP
+A directory of a new UUID, filled by downloads and read afterwards:
+.IP
+.nf
+DIR=$(smi-k8s-job-dir)
+smi-k8s-download "https://example.com/a.tar.gz:${DIR}"
+ls -l "${DIR}"
+.fi
+.PP
+A directory of an id of the caller's own:
+.IP
+.nf
+smi-k8s-job-dir release-0.180.0
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-job-dir bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-k8s-job-apply (1),
+.BR smi-k8s-download (1),
+.BR smi-k8s-volume-location-prefix (1),
+.BR smi-k8s-volume-location (1),
+.BR smi-k8s-jobs-location (1)

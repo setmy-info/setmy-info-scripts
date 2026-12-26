@@ -1,0 +1,5 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+echo "${SMI_K8S_VOLUME_PATH:-$(smi-var-location)/jobs}"

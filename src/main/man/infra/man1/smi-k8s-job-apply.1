@@ -1,0 +1,393 @@
+.TH smi-k8s-job-apply "1" "December 2026" "SMI Toolset" "SMI Infra Command"
+.SH NAME
+smi-k8s-job-apply \- Run a command of an image as a Kubernetes job with a job directory of its own
+.SH SYNOPSIS
+.B smi-k8s-job-apply
+.RB [ -j
+.IR JOB ]
+.RB [ -n
+.IR NAMESPACE ]
+.RB [ -d
+.IR JOB_ID | JOB_DIR ]
+.RB [ -r
+.IR ROOT_SCRIPT ]
+.RB [ -w ]
+.I IMAGE COMMAND
+.RI [ PARAMETER ...]
+.SH DESCRIPTION
+.PP
+.B smi-k8s-job-apply
+is the generic, lower layer of the Kubernetes jobs: any CLI tool of an SMI image, an OS tool, a
+language tool or an SMI tool, is run with it.
+It runs \fICOMMAND PARAMETER\fR... in \fIIMAGE\fR as a Kubernetes Job and prints the job directory, the
+directory on the volume the job writes into.
+Upper layers, such as
+.BR smi-k8s-download (1),
+build the image, the command and the parameters of one kind of work and call it.
+.PP
+Each run gets a new UUID and the job is named \fBsmi-job-\fIUUID\fR.
+The job directory is \fBjob-\fIJOB_ID\fR under \fBSMI_K8S_VOLUME_PATH\fR, made by
+.BR smi-k8s-job-dir (1)
+before the job is applied, of the \fB-d\fR value or of a new UUID, and owned by the caller.
+The job directory is mounted at
+.BR /var/opt/setmy.info/job ,
+the place of variable data of an /opt package by FHS 3.0, and is the working directory of the command,
+so a file the command writes there by a relative name lands in the job directory.
+It is mounted as a \fBsubPath\fR, so the container sees its own job directory and nothing of the
+other ones.
+.PP
+The container starts with
+.BR smi-docker-command (1),
+the root window and the root drop of the SMI images:
+.IP 1.
+As root through \fBsudo\fR,
+.BR smi-alternative-activate (1)
+links the software of the share mounted at \fB/opt/setmy.info/alternative\fR into \fB/opt\fR, and
+\fIROOT_SCRIPT\fR of \fB-r\fR runs, \fBtrue\fR by default, such as a script of the image that installs
+what the share does not hold.
+.IP 2.
+.BR smi-docker-root-once (1)
+takes sudo away, the sudoers file and the sudo command, so there is no way back to root.
+.IP 3.
+\fICOMMAND PARAMETER\fR... runs as the \fBUSER\fR of the image, with \fBumask 002\fR.
+.PP
+\fIIMAGE\fR therefore needs the SMI toolset, \fBsudo\fR, a \fBUSER\fR that is not root and a sudoers
+entry of that user, as \fBsetmy-info-rocky-java-ci\fR has:
+.IP
+.nf
+RUN dnf -y install sudo && \\
+    echo "microservice ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+USER microservice
+.fi
+.PP
+An image without sudo runs everything as its user, and one that runs as root runs the command as
+root, with no drop.
+The command and the parameters are passed as they are, with no shell between: a command that needs
+pipes or redirections is \fBsh -c '...'\fR.
+.PP
+The job directory is shared between the caller and the user of the image through the group of the
+caller:
+.BR smi-k8s-job-dir (1)
+gives it that group and mode \fB2770\fR, the pod gets the group as a supplemental group, and with
+\fBumask 002\fR what the command writes is the caller's group's and writable for it, also in a new
+subdirectory, which takes the group of its parent.
+The files are owned by the user id of the image, so the caller reads and removes them through the group.
+.PP
+The share of software of the host, \fBSMI_K8S_ALTERNATIVE_PATH\fR, is mounted read-only at
+\fB/opt/setmy.info/alternative\fR, the mount point of
+.BR smi-alternative-location (1);
+an empty one links nothing.
+.PP
+Kubernetes runs on one machine, so the job directory is a directory of that machine:
+\fBSMI_K8S_VOLUME_PATH\fB/job-\fIUUID\fR is what the command wrote to
+.BR /var/opt/setmy.info/job .
+\fIJOB\fR picks the job YAML file of
+.BR smi-k8s-job-location (1);
+the installed one is
+.BR hostpath ,
+which mounts the job directory from the host.
+.PP
+A job YAML file of the home jobs directory may use any \fBSMI_K8S_\fR variable of the environment: all
+of them are substituted, and nothing else is.
+A line of a variable that is set but empty is left out of the YAML, which is how an optional field is
+written, and how a limit below is dropped: \fBSMI_K8S_MEMORY_LIMIT=\fR runs without a memory limit.
+.SH OPTIONS
+.TP
+.BI -j " JOB"
+The job YAML file, default \fBSMI_K8S_JOB\fR or \fBhostpath\fR.
+.TP
+.BI -n " NAMESPACE"
+The namespace, default \fBSMI_K8S_NAMESPACE\fR or \fBdefault\fR.
+.TP
+.BI -d " JOB_ID" | JOB_DIR
+The job directory to use instead of a new one: an id, which is \fBjob-\fIJOB_ID\fR under
+\fBSMI_K8S_VOLUME_PATH\fR, or a path printed by
+.BR smi-k8s-job-dir (1),
+whose parent is then the volume path.
+The caller knows the directory before the job runs, and a command works on what an earlier one left
+there.
+.TP
+.BI -r " ROOT_SCRIPT"
+The root script of
+.BR smi-docker-command (1),
+a command of the image run as root before the root drop, default \fBSMI_K8S_ROOT_SCRIPT\fR or
+\fBtrue\fR.
+.TP
+.B -w
+Wait for the job to end, print its log to standard error and exit with its result.
+Without it the command returns when the job is created, which is how many jobs run in parallel.
+.SH ENVIRONMENT
+.TP
+.B SMI_K8S_VOLUME_PATH
+The directory of the job directories on the volume, default that of
+.BR smi-k8s-volume-location (1),
+typically \fB/var/opt/setmy.info/jobs\fR.
+The RPM and deb packages create the default on every machine they are installed on, with the SELinux
+type \fBcontainer_file_t\fR, which a container may write; a plain \fBmake install\fR does not, like
+the rest of /var/opt/setmy.info.
+The directory has to exist: the job YAML file mounts it with the \fBDirectory\fR type, so a node
+without it fails the pod instead of making an empty directory.
+Another path needs the same, \fBmkdir\fR and on SELinux
+\fBsemanage fcontext -a -t container_file_t "\fIPATH\fB(/.*)?"\fR and \fBrestorecon -R\fR.
+EL policies take \fB/var/opt\fR for an equivalent of \fB/opt\fR and refuse a rule of a /var/opt path,
+naming the \fB/opt\fR one to use instead, \fB"/opt/setmy.info/jobs(/.*)?"\fR for the default, which
+labels \fB/var/opt/setmy.info/jobs\fR too.
+.TP
+.B SMI_K8S_ALTERNATIVE_PATH
+The share of software on the host, mounted read-only at \fB/opt/setmy.info/alternative\fR, default
+\fB$(smi-var-location)/software\fR, typically \fB/var/opt/setmy.info/software\fR, with an \fBopt\fR
+directory in it, as described in
+.BR smi-alternative-activate (1).
+It is mounted with the \fBDirectoryOrCreate\fR type, so a node without it gets an empty one.
+On SELinux the container reads it with the type \fBcontainer_ro_file_t\fR,
+\fBsemanage fcontext -a -t container_ro_file_t "/opt/setmy.info/software(/.*)?"\fR and
+\fBrestorecon -R /var/opt/setmy.info/software\fR, or an NFS mount of it with
+\fB-o context=system_u:object_r:container_ro_file_t:s0\fR.
+.TP
+.B SMI_K8S_JOB_GROUP
+The group id the job directory is shared by, default the group of the caller, \fBid -g\fR; the caller
+has to be a member of it.
+A group of the caller alone, as the user private groups of EL and Debian are, keeps the job directory
+from other users.
+.TP
+.B SMI_K8S_CAPABILITIES
+The capabilities added to the container, default \fBAUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, SETGID,
+SETUID\fR, all others dropped: what \fBsudo\fR needs to switch to root, and what the root phase needs to
+link into /opt, install and change owners.
+They are root's only; the user of the image has none of them, and after the root drop no way to get them.
+Empty adds none, so sudo fails and everything runs as the user of the image.
+.TP
+.B SMI_K8S_RUN_AS_USER
+.TQ
+.B SMI_K8S_RUN_AS_GROUP
+User and group ids instead of the \fBUSER\fR of the image, unset by default.
+The user needs the sudoers entry of the image, which names the image's user, so another id runs
+without the root phase.
+.TP
+.BR SMI_K8S_CPU_REQUEST ", " SMI_K8S_CPU_LIMIT
+CPU the job is given and may use at most, default \fB100m\fR and \fB1\fR, in Kubernetes quantities.
+.TP
+.BR SMI_K8S_MEMORY_REQUEST ", " SMI_K8S_MEMORY_LIMIT
+Memory the job is given and may use at most, default \fB128Mi\fR and \fB1Gi\fR; a job above the limit
+is killed.
+.TP
+.B SMI_K8S_STORAGE_LIMIT
+Ephemeral storage of the pod, its writable image layer, its logs and anything it writes outside the job
+directory, default \fB1Gi\fR.
+The job directory is not counted; see \fBSECURITY\fR.
+.TP
+.B SMI_K8S_DEADLINE
+Seconds a job may run before it is stopped and failed, default \fB3600\fR.
+A large download may need more.
+.TP
+.B SMI_K8S_RUNTIME_CLASS
+The RuntimeClass of the pod, unset by default.
+\fBgvisor\fR or \fBkata\fR, or what the RuntimeClass of the cluster is named, runs the job under its own
+kernel, gVisor's user space kernel or a Kata virtual machine, so a kernel bug the job exploits does not
+reach the host kernel; for code that may be hostile.
+The RuntimeClass and its handler, \fBrunsc\fR or \fBkata\fR, have to be installed on the nodes.
+.TP
+.B SMI_K8S_PULL_POLICY
+The \fBimagePullPolicy\fR, default \fBAlways\fR: at each start the kubelet asks the registry for the
+digest of the tag and pulls only when it differs from the image it has, so \fB:latest\fR is the latest
+one and an unchanged image is not downloaded again.
+It needs the registry to answer; \fBIfNotPresent\fR uses an image that is there without asking, and
+empty leaves it to Kubernetes, which takes \fBAlways\fR for \fB:latest\fR or no tag and
+\fBIfNotPresent\fR otherwise.
+.TP
+.B SMI_K8S_TTL
+Seconds a finished job, succeeded or failed, is kept with its pod and log before Kubernetes deletes
+it, default \fB86400\fR, 24 hours.
+The job directory stays.
+.TP
+.B SMI_K8S_POLL
+Seconds between the checks of \fB-w\fR, default \fB2\fR.
+.TP
+.B SMI_K8S_PRINT
+When not empty, the YAML is printed after a \fB---\fR marker instead of applied.
+.SH EXIT STATUS
+.PP
+0 when the job was created, or with \fB-w\fR completed; 2 when with \fB-w\fR it failed; 1 on a usage or
+a Kubernetes error.
+.SH SECURITY
+.PP
+What keeps a tool or an attacker in a job container away from the files of the other jobs:
+.TP
+.B Mount
+Only the own job directory is mounted, as a \fBsubPath\fR, and the share read-only; without
+\fBSYS_ADMIN\fR even the root phase cannot mount anything else.
+No service account token is mounted.
+.TP
+.B Root phase
+Privilege escalation is allowed for \fBsudo\fR, a setuid program, and root has the capabilities of
+\fBSMI_K8S_CAPABILITIES\fR.
+\fBDAC_OVERRIDE\fR lets root read and write all files of the container, the job directory included,
+and a file root writes there is root's, which the caller cannot remove from a subdirectory.
+After the root drop the image has neither the sudoers file nor the sudo command, and the command runs
+as an ordinary user without capabilities.
+\fIROOT_SCRIPT\fR and the image are trusted, the command need not be.
+.TP
+.B System calls
+The pod runs with the \fBRuntimeDefault\fR seccomp profile of the container runtime, which shuts out
+the system calls most kernel escapes go through.
+.TP
+.B Owner and mode
+.BR smi-k8s-job-dir (1)
+makes the job directory with mode \fB2770\fR for the caller and the job group and refuses a symbolic
+link or a directory of another user, so a job of another user cannot read it even out of its mount.
+.TP
+.B SELinux
+On SELinux each job directory gets the type \fBcontainer_file_t\fR and a category pair of its own,
+made of its id, and the pod gets the same level in \fBseLinuxOptions\fR.
+A process of the job, also one out of its mount, can then read and write the files of its own job
+only, though all jobs of a caller run as the same user.
+This needs a container runtime that enforces SELinux, such as CRI-O, or containerd with
+\fBenable_selinux = true\fR.
+A \fBrestorecon -R\fR of the jobs directory keeps the categories, as it changes the type only; a
+\fBrestorecon -F\fR drops them, and running
+.B smi-k8s-job-dir
+of the id again puts them back.
+.TP
+.B Resources
+CPU, memory and ephemeral storage are limited, and a job is stopped after its deadline, so a job
+cannot starve the node and the other jobs.
+Two limits are not in a pod: the number of processes is the \fBpodPidsLimit\fR of the kubelet
+configuration of each node, such as \fBpodPidsLimit: 1024\fR, against fork bombs; and the job directory
+is on the host, not counted as ephemeral storage, so a job can fill its file system.
+Put \fB/var/opt/setmy.info/jobs\fR on a file system of its own, so a full one does not fill /var, or
+give it an XFS project quota.
+.TP
+.B Kernel
+The jobs share the host kernel, so an unknown kernel bug may still let one out.
+\fBSMI_K8S_RUNTIME_CLASS\fR runs it under a kernel of its own instead.
+.TP
+.B Network
+\fB$(smi-k8s-location)/policies/jobs-network-policy.yaml\fR keeps the job pods from the private
+address ranges: the NFS server, the nodes and their kubelets, the Kubernetes API, other pods and a
+cloud metadata endpoint, leaving them the cluster DNS and the public internet.
+Apply it once into the namespace of the jobs; the CNI plugin has to enforce NetworkPolicy, as Calico
+and Cilium do and flannel alone does not:
+.IP
+.nf
+kubectl apply -n default -f "$(smi-k8s-location)/policies/jobs-network-policy.yaml"
+.fi
+.IP
+Without it, a job of a cluster with an NFS share can reach the NFS server, and a userspace NFS client
+of the job, which needs no mount, may read the whole share by claiming any user id.
+A job that has to reach a private address, such as an internal download server, needs an
+\fBipBlock\fR of it added to the policy.
+.PP
+None of this keeps out who may create jobs in the namespace: they choose the pod and may mount any
+directory of the host.
+The cluster rights of the namespace, and an admission policy if several people use it, are what limit
+them.
+.SH "MULTI NODE CLUSTER"
+.PP
+On a cluster of several nodes the
+.B hostpath
+job works as it is when an NFS share is mounted on every node at the same path,
+.B SMI_K8S_VOLUME_PATH
+or its default
+.BR /var/opt/setmy.info/jobs .
+Whichever node a pod runs on, its job directory is then on the share, and the files are seen on
+every node and on the NFS server.
+Kubernetes needs no PersistentVolume, no PersistentVolumeClaim and no NFS volume of its own; the
+nodes own the mount:
+.IP
+.nf
+# /etc/fstab of every node
+nfs.example.com:/data/nfs/shares/jobs  /var/opt/setmy.info/jobs  nfs  defaults,_netdev  0 0
+.fi
+.TP
+.B Mounted before the kubelet
+A node without the mount still has the mount point the package created, so the job directory is
+written to its own disk without an error, and the files seem lost.
+Make the kubelet wait for the mount, with \fBsystemctl edit kubelet\fR:
+.IP
+.nf
+[Unit]
+RequiresMountsFor=/var/opt/setmy.info/jobs
+.fi
+.TP
+.B Root squashing
+A caller of user id \fB0\fR is mapped to \fBnobody\fR by an export with root squashing, and cannot
+make the job directory.
+Run as an ordinary user, or export with \fBno_root_squash\fR.
+.TP
+.B SELinux on NFS
+An NFS mount has one SELinux type for all of it, so mount it with
+\fB-o context=system_u:object_r:container_file_t:s0\fR, or the containers cannot write it.
+.TP
+.B Same user ids
+The users of the nodes need the same ids, so a file written on one node has the right owner on the
+others.
+.TP
+.B Pod Security
+The \fBbaseline\fR and \fBrestricted\fR Pod Security Standards refuse \fBhostPath\fR volumes, and
+\fBrestricted\fR privilege escalation too, so the jobs are refused in a namespace that enforces them.
+.PP
+A check of the mount by this command would see the machine
+.B kubectl
+runs on only, not the node the pod lands on, so the mount order of the kubelet is the safeguard.
+.SH EXAMPLES
+.PP
+Show the user the command runs as; the output is in the job log:
+.IP
+.nf
+smi-k8s-job-apply -w setmyinfo/setmy-info-rocky-java-ci:latest id
+.fi
+.PP
+Write the output of a shell line into the job directory:
+.IP
+.nf
+smi-k8s-job-apply setmyinfo/setmy-info-rocky-java-ci:latest sh -c 'java -version 2> java.txt'
+.fi
+.PP
+Install as root first, with a root script of the image, then build as the user:
+.IP
+.nf
+smi-k8s-job-apply -w -r do-install-node setmyinfo/setmy-info-rocky-java-ci:latest mvn -v
+.fi
+.PP
+Run three in parallel, each in a job directory of its own:
+.IP
+.nf
+for HOST in example.com example.org example.net; do
+    smi-k8s-job-apply setmyinfo/setmy-info-rocky:latest sh -c "curl -sI https://${HOST} > ${HOST}.txt"
+done
+.fi
+.PP
+Download, then unpack in the same job directory:
+.IP
+.nf
+DIR=$(smi-k8s-job-dir)
+smi-k8s-job-apply -w -d "${DIR}" setmyinfo/setmy-info-rocky:latest curl -LfsS -o a.tar.gz https://example.com/a.tar.gz
+smi-k8s-job-apply -w -d "${DIR}" setmyinfo/setmy-info-rocky:latest tar xzf a.tar.gz
+ls "${DIR}"
+.fi
+.PP
+See the YAML without applying it:
+.IP
+.nf
+SMI_K8S_PRINT=1 smi-k8s-job-apply setmyinfo/setmy-info-rocky:latest ls
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-k8s-job-apply bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-k8s-download (1),
+.BR smi-k8s-job-dir (1),
+.BR smi-k8s-volume-location (1),
+.BR smi-k8s-volume-location-prefix (1),
+.BR smi-k8s-job-location (1),
+.BR smi-k8s-location (1),
+.BR smi-k8s-jobs-location (1),
+.BR smi-k8s-home-jobs-location (1),
+.BR smi-docker-command (1),
+.BR smi-alternative-activate (1),
+.BR kubectl (1)

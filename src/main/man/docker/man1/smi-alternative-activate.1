@@ -1,0 +1,83 @@
+.TH smi-alternative-activate "1" "December 2026" "SMI Toolset" "SMI Docker Command"
+.SH NAME
+smi-alternative-activate \- Link the software of the alternative share into /opt
+.SH SYNOPSIS
+.B smi-alternative-activate
+.SH DESCRIPTION
+.PP
+.B smi-alternative-activate
+links every entry of \fB$(smi-alternative-location)/opt\fR into \fB/opt\fR by the same name, so that
+\fB/opt/jdk\fR points into the share and every profile, every \fBENV JAVA_HOME=/opt/jdk\fR and every script
+that names \fB/opt/jdk\fR uses the software of the share, installed in advance, with nothing downloaded or
+installed at the start of the container.
+It prints each link it makes.
+.PP
+.BR smi-docker-command (1)
+runs it as root, before the root script of the image and before sudo is taken away, so every container
+gets it.
+Without a share, when \fB$(smi-alternative-location)/opt\fR does not exist, it does nothing.
+.PP
+The rules:
+.IP \(bu 2
+Every entry is linked, directories, files and links alike.
+A link of the share, such as \fBjdk -> jdk-21.0.2\fR, is linked as it is and resolves in the share.
+.IP \(bu 2
+A link already in \fB/opt\fR, such as the image's own \fB/opt/jdk\fR, is replaced, so the share wins.
+.IP \(bu 2
+A directory or file in \fB/opt\fR that is not a link, such as \fB/opt/jdk-26.0.2.1\fR unpacked by an image, is
+in the way: it is reported on standard error and skipped, and the image's copy is used.
+An absolute link of the share to that name then resolves to the image's copy as well.
+Thinning the image of it is what lets the share serve that name.
+.IP \(bu 2
+An entry \fBsetmy.info\fR is skipped: \fB/opt/setmy.info\fR always comes with the image.
+.PP
+Running it again changes nothing.
+It needs a writable \fB/opt\fR, so it is not for a read-only root filesystem.
+.SH ENVIRONMENT
+.TP
+.B SMI_ALTERNATIVE_DIR
+The mount point of the share, as in
+.BR smi-alternative-location (1).
+.BR smi-docker-command (1)
+passes it on to the root shell, which sudo would otherwise clear.
+.TP
+.B SMI_ALTERNATIVE_OPT_TARGET
+The directory linked into instead of \fB/opt\fR, for a test.
+.SH EXIT STATUS
+.PP
+0 when every entry was linked or skipped, 1 when a link could not be made.
+.SH EXAMPLES
+.PP
+A container with the share mounted at the default mount point:
+.IP
+.nf
+docker run -v /var/opt/setmy.info/software:/opt/setmy.info/alternative:ro IMAGE
+.fi
+.PP
+The same in a pod, from an NFS export:
+.IP
+.nf
+volumes:
+    -   name: alternative
+        nfs:
+            server: nfs.example.com
+            path: /var/opt/setmy.info/software
+            readOnly: true
+containers:
+    -   volumeMounts:
+            -   name: alternative
+                mountPath: /opt/setmy.info/alternative
+                readOnly: true
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-alternative-activate bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-alternative-location (1),
+.BR smi-docker-command (1),
+.BR smi-docker-root-once (1)

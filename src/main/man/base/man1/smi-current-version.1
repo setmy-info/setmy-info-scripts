@@ -1,0 +1,88 @@
+.TH smi-current-version "1" "December 2026" "SMI Toolset" "SMI Project Command"
+.SH NAME
+smi-current-version \- print the current semantic version of the project of the working directory
+.SH SYNOPSIS
+.B smi-current-version
+.SH DESCRIPTION
+.PP
+The \fBsmi-current-version\fR command is run in the root folder of a project and prints its version on
+standard output, as a semantic version, \fIMAJOR\fB.\fIMINOR\fB.\fIPATCH\fR, see \fIhttps://semver.org\fR.
+It takes no arguments and changes nothing.
+.PP
+The project says where its version is in the file \fB.new-version\fR of that folder, the same file that
+\fBsmi-new-version\fR(1) uses to write it, and the command includes that file and calls its function
+\fBdoVersionRead\fR. Reading and writing the version of a project therefore stay together, in one file of the
+project, and no command of the toolset needs to know the build system of any project.
+.PP
+It is the input of \fBsmi-next-version\fR(1), which computes the version that follows it, so that a new
+version is started from the current one without naming either:
+.PP
+.nf
+.RS
+smi\-new\-version "$(smi\-next\-version minor)"
+.RE
+.fi
+.SH "THE doVersionRead FUNCTION"
+.PP
+\fBdoVersionRead\fR takes no arguments and prints the version of the project on standard output. The helper
+functions of the library \fBproject.sh\fR are available, described in \fBsmi-project-cleanup\fR(1), and so are
+the functions of \fBsemver.sh\fR, described in \fBsmi-next-version\fR(1).
+.PP
+The version is read from the one file that holds it, the file the rest of the project copies it from, so that
+the value is the one of the build and never a copy that was left behind. In setmy-info-scripts that file is
+\fICMakeLists.txt\fR and the function is:
+.PP
+.nf
+.RS
+doVersionRead() {
+    CURRENT_MAJOR=$(sed -n 's/^SET (PROJECT_VERSION_MAJOR *\\([0-9][0-9]*\\)).*/\\1/p' CMakeLists.txt)
+    CURRENT_MINOR=$(sed -n 's/^SET (PROJECT_VERSION_MINOR *\\([0-9][0-9]*\\)).*/\\1/p' CMakeLists.txt)
+    CURRENT_PATCH=$(sed -n 's/^SET (PROJECT_VERSION_PATCH *\\([0-9][0-9]*\\)).*/\\1/p' CMakeLists.txt)
+    echo "${CURRENT_MAJOR}.${CURRENT_MINOR}.${CURRENT_PATCH}"
+}
+.RE
+.fi
+.PP
+A Maven project reads the version of its own \fIpom.xml\fR, a Node project the one of its \fIpackage.json\fR,
+and a project whose version lives in a file of its own reads that file with \fBcat\fR.
+.SH EXIT STATUS
+.TP
+.B 0
+The version was printed.
+.TP
+.B 1
+Arguments were given; the command takes none.
+.TP
+.B 2
+There is no \fB.new-version\fR file in the working directory.
+.TP
+.B 3
+The \fB.new-version\fR file has no \fBdoVersionRead\fR function. A project that was only ever used with
+\fBsmi-new-version\fR(1) has a \fBdoVersionChange\fR function alone, and the reading function is then added
+beside it.
+.TP
+.B 4
+\fBdoVersionRead\fR printed something that is no semantic version.
+.SH EXAMPLES
+.PP
+.B smi-current-version
+.PP
+.nf
+.RS
+0.179.0
+.RE
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-next-version (1),
+.BR smi-new-version (1),
+.BR git-next-version (1),
+.BR git-new-version (1),
+.BR smi-project-cleanup (1)

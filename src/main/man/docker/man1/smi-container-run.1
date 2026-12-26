@@ -1,0 +1,98 @@
+.TH smi-container-run "1" "December 2026" "SMI Toolset" "SMI Docker Command"
+.SH NAME
+smi-container-run \- Prepare a container as root, then run a command as a user with privileges dropped
+.SH SYNOPSIS
+.B smi-container-run
+.RB [ -u
+.IR USER ]
+.RB [ -r
+.IR ROOT_SCRIPT ]
+.I COMMAND
+.RI [ PARAMETER ...]
+.SH DESCRIPTION
+.PP
+.B smi-container-run
+gets a container of an SMI image up fast: started as root, it prepares the container and then runs
+\fICOMMAND PARAMETER\fR... as \fIUSER\fR, with no way back to root.
+It needs no sudo, so the image need not choose a user: the base image
+\fBsetmyinfo/setmy-info-rocky\fR runs as root and has \fBmicroservice\fR ready, and the caller picks
+the user here.
+.PP
+Started as root it:
+.IP 1.
+links the software of the share at \fB/opt/setmy.info/alternative\fR into \fB/opt\fR with
+.BR smi-alternative-activate (1),
+which does nothing when no share is mounted;
+.IP 2.
+runs \fIROOT_SCRIPT\fR, split into words, with no shell, such as an install script of the image;
+.IP 3.
+without \fIUSER\fR, runs the command as root;
+.IP 4.
+with \fIUSER\fR, deletes \fB/etc/sudoers\fR, \fB/etc/sudoers.d\fR and \fB/usr/bin/sudo\fR, for the case a
+later bug of the runtime or the kernel would make sudo usable again, and runs the command with
+.BR setpriv (1)
+as \fIUSER\fR: its user and group, its own groups and the supplementary groups the container was given,
+without those of root, no capabilities, an empty bounding set and no new privileges.
+\fBHOME\fR, \fBUSER\fR and \fBLOGNAME\fR are those of \fIUSER\fR; the rest of the environment, \fBPATH\fR
+included, stays.
+.PP
+The command runs with \fBumask 002\fR, so what it writes is writable for its group, such as the group of
+a job directory of
+.BR smi-k8s-job-apply (1).
+Started as another user than root, it only sets the umask and runs the command, as nothing can be
+prepared.
+.PP
+Root needs the capabilities \fBSETUID\fR, \fBSETGID\fR and \fBSETPCAP\fR, which Docker and Podman give by
+default; a \fIROOT_SCRIPT\fR that installs software or changes owners may need more, such as
+\fBCHOWN\fR, \fBDAC_OVERRIDE\fR and \fBFOWNER\fR.
+No privilege escalation is needed, so it works with \fBno-new-privileges\fR.
+.PP
+.BR smi-docker-command (1)
+is the other way, for an image whose \fBUSER\fR has a sudoers entry: it goes to root through sudo and
+back.
+.SH OPTIONS
+.TP
+.BI -u " USER"
+The user the command runs as, default \fBSMI_CONTAINER_USER\fR, without it root.
+.TP
+.BI -r " ROOT_SCRIPT"
+The command run as root before the drop, default \fBSMI_CONTAINER_ROOT_SCRIPT\fR, without it none.
+.SH EXIT STATUS
+.PP
+That of the command; 1 on a usage error, an unknown \fIUSER\fR or a failed preparation.
+.SH EXAMPLES
+.PP
+A derived image that keeps the root of the base image and runs its service as \fBmicroservice\fR:
+.IP
+.nf
+FROM setmyinfo/setmy-info-rocky:latest
+ENTRYPOINT ["smi-container-run", "-u", "microservice"]
+CMD ["my-service", "--port", "8080"]
+.fi
+.PP
+The same for an image that sets \fBUSER microservice\fR, started as root:
+.IP
+.nf
+docker run --user 0 -v /var/opt/setmy.info/software:/opt/setmy.info/alternative:ro \\
+    setmyinfo/setmy-info-rocky-java:latest smi-container-run -u microservice java -version
+.fi
+.PP
+With an install script before the drop:
+.IP
+.nf
+smi-container-run -u microservice -r "dnf -y install jq" jq --version
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report smi-container-run bugs to \fIinfo@setmy.info\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-alternative-activate (1),
+.BR smi-alternative-location (1),
+.BR smi-k8s-job-apply (1),
+.BR smi-docker-command (1),
+.BR setpriv (1)

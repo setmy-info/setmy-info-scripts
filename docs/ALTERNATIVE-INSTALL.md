@@ -10,6 +10,13 @@ The commands are `smi-alternative-location` and `smi-alternative-activate`, and 
 latter as root before the image's root script. The install side F, the manifest G and the thinning of the base
 images are not done; the share is prepared by hand or by F later.
 
+**Added (2026-12-26): `smi-container-run [-u USER] [-r ROOT_SCRIPT] COMMAND ...`**, the runner that needs no sudo.
+Started as root it runs `smi-alternative-activate` and the root script, deletes sudo, and drops to `USER` with
+`setpriv` (no capabilities, empty bounding set, no new privileges, umask 002). The base image stays root by
+default and no image has to pick a user or carry a sudoers entry for it. The Kubernetes jobs use it with
+`smi-k8s-job-apply -p USER`; without `-p` a job runs its command directly. `smi-docker-command` stays for images
+whose user has a sudoers entry.
+
 ## 1. Purpose
 
 Software must be installed and upgraded **in advance**, outside the container, on a host directory that is

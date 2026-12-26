@@ -1,0 +1,34 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+usage() {
+    echo "Usage: smi-container-run [-u USER] [-r ROOT_SCRIPT] COMMAND [PARAMETER ...]" >&2
+    exit 1
+}
+
+RUN_USER=${SMI_CONTAINER_USER:-}
+ROOT_SCRIPT=${SMI_CONTAINER_ROOT_SCRIPT:-}
+while getopts u:r: OPTION; do
+    case "${OPTION}" in
+        u) RUN_USER=${OPTARG} ;;
+        r) ROOT_SCRIPT=${OPTARG} ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -gt 0 ] || usage
+umask 002
+[ "$(id -u)" = 0 ] || exec "$@"
+
+smi-alternative-activate >&2 || exit 1
+[ -z "${ROOT_SCRIPT}" ] || ${ROOT_SCRIPT} >&2 || exit 1
+[ -n "${RUN_USER}" ] || exec "$@"
+RUN_UID=$(id -u "${RUN_USER}") && RUN_GID=$(id -g "${RUN_USER}") || exit 1
+RUN_GROUPS=$({ id -G "${RUN_USER}" | tr ' ' '\n'; id -G | tr ' ' '\n' | grep -vxF "$(id -G root | tr ' ' '\n')"; } | sort -un | paste -sd , -)
+rm -rf /etc/sudoers /etc/sudoers.d /usr/bin/sudo || exit 1
+HOME=$(getent passwd "${RUN_USER}" | cut -d : -f 6)
+USER=${RUN_USER}
+LOGNAME=${RUN_USER}
+export HOME USER LOGNAME
+exec setpriv --reuid "${RUN_UID}" --regid "${RUN_GID}" --groups "${RUN_GROUPS}" --no-new-privs --inh-caps=-all --bounding-set=-all -- "$@"

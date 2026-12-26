@@ -9,8 +9,12 @@ smi-k8s-job-apply \- Run a command of an image as a Kubernetes job with a job di
 .IR NAMESPACE ]
 .RB [ -d
 .IR JOB_ID | JOB_DIR ]
+.RB [ -p
+.I USER
 .RB [ -r
-.IR ROOT_SCRIPT ]
+.IR ROOT_SCRIPT ]]
+.RB [ -s
+.IR SECRET " ...]"
 .RB [ -w ]
 .I IMAGE COMMAND
 .RI [ PARAMETER ...]
@@ -36,47 +40,45 @@ so a file the command writes there by a relative name lands in the job directory
 It is mounted as a \fBsubPath\fR, so the container sees its own job directory and nothing of the
 other ones.
 .PP
-The container starts with
-.BR smi-docker-command (1),
-the root window and the root drop of the SMI images:
-.IP 1.
-As root through \fBsudo\fR,
-.BR smi-alternative-activate (1)
-links the software of the share mounted at \fB/opt/setmy.info/alternative\fR into \fB/opt\fR, and
-\fIROOT_SCRIPT\fR of \fB-r\fR runs, \fBtrue\fR by default, such as a script of the image that installs
-what the share does not hold.
-.IP 2.
-.BR smi-docker-root-once (1)
-takes sudo away, the sudoers file and the sudo command, so there is no way back to root.
-.IP 3.
-\fICOMMAND PARAMETER\fR... runs as the \fBUSER\fR of the image, with \fBumask 002\fR.
-.PP
-\fIIMAGE\fR therefore needs the SMI toolset, \fBsudo\fR, a \fBUSER\fR that is not root and a sudoers
-entry of that user, as \fBsetmy-info-rocky-java-ci\fR has:
-.IP
-.nf
-RUN dnf -y install sudo && \\
-    echo "microservice ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
-USER microservice
-.fi
-.PP
-An image without sudo runs everything as its user, and one that runs as root runs the command as
-root, with no drop.
-The command and the parameters are passed as they are, with no shell between: a command that needs
-pipes or redirections is \fBsh -c '...'\fR.
+\fICOMMAND PARAMETER\fR... is the command of the container, passed as it is, with no shell between: a
+command that needs pipes or redirections is \fBsh -c '...'\fR.
+It runs in one of two ways:
+.TP
+.B Directly
+The default.
+The command runs as the \fBUSER\fR of \fIIMAGE\fR, or \fBSMI_K8S_RUN_AS_USER\fR, with no capabilities and
+no privilege escalation, so any image runs, one without a shell, the SMI toolset or sudo too.
+Nothing is linked into /opt.
+.TP
+.BI "Prepared, -p" " USER"
+The container starts as root with the command
+\fBsmi-container-run -u \fIUSER\fR [\fB-r \fIROOT_SCRIPT\fR] \fICOMMAND PARAMETER\fR...
+.BR smi-container-run (1)
+links the software of the share mounted at \fB/opt/setmy.info/alternative\fR into \fB/opt\fR with
+.BR smi-alternative-activate (1),
+runs \fIROOT_SCRIPT\fR, deletes sudo, and drops to \fIUSER\fR with \fBsetpriv\fR(1): no capabilities, an
+empty bounding set and no new privileges, so there is no way back to root.
+The command then runs as \fIUSER\fR with \fBumask 002\fR.
+\fIIMAGE\fR needs the SMI toolset, \fBsetpriv\fR of util-linux and the user \fIUSER\fR, as
+\fBsetmyinfo/setmy-info-rocky\fR and the images derived from it have, with \fBmicroservice\fR; the
+\fBUSER\fR of the image is not used, and no sudo is needed.
 .PP
 The job directory is shared between the caller and the user of the image through the group of the
 caller:
 .BR smi-k8s-job-dir (1)
-gives it that group and mode \fB2770\fR, the pod gets the group as a supplemental group, and with
-\fBumask 002\fR what the command writes is the caller's group's and writable for it, also in a new
-subdirectory, which takes the group of its parent.
-The files are owned by the user id of the image, so the caller reads and removes them through the group.
+gives it that group and mode \fB2770\fR, and the pod gets the group as a supplemental group, which the
+drop of \fB-p\fR keeps.
+What the command writes takes the caller's group, also in a new subdirectory, which takes the group of
+its parent.
+With \fB-p\fR the \fBumask 002\fR makes it writable for the group too, so the caller reads and removes
+it through the group.
+Directly the umask is the image's, as a pod has no umask setting: with \fB022\fR the caller reads
+everything but cannot remove the files of a subdirectory the command made.
 .PP
 The share of software of the host, \fBSMI_K8S_ALTERNATIVE_PATH\fR, is mounted read-only at
 \fB/opt/setmy.info/alternative\fR, the mount point of
-.BR smi-alternative-location (1);
-an empty one links nothing.
+.BR smi-alternative-location (1),
+and linked into /opt with \fB-p\fR; an empty one links nothing.
 .PP
 Kubernetes runs on one machine, so the job directory is a directory of that machine:
 \fBSMI_K8S_VOLUME_PATH\fB/job-\fIUUID\fR is what the command wrote to
@@ -107,11 +109,22 @@ whose parent is then the volume path.
 The caller knows the directory before the job runs, and a command works on what an earlier one left
 there.
 .TP
+.BI -p " USER"
+Prepare as root, then run the command as \fIUSER\fR, such as \fBmicroservice\fR, as described above,
+default \fBSMI_K8S_PREPARE_USER\fR.
+.TP
 .BI -r " ROOT_SCRIPT"
-The root script of
-.BR smi-docker-command (1),
-a command of the image run as root before the root drop, default \fBSMI_K8S_ROOT_SCRIPT\fR or
-\fBtrue\fR.
+With \fB-p\fR, a command of the image run as root after the links and before the drop, such as a
+script that installs what the share does not hold, default \fBSMI_K8S_ROOT_SCRIPT\fR.
+It is split into words, with no shell.
+.TP
+.BI -s " SECRET"
+A Secret of the namespace whose keys become environment variables of the command, through
+\fBenvFrom\fR, so a value such as an API key is in neither the command line nor the job spec.
+It may be given more than once, and \fBSMI_K8S_SECRETS\fR, names separated by spaces, adds to it.
+A key that is not a valid name of an environment variable is skipped by Kubernetes, so name keys
+like \fBANTHROPIC_API_KEY\fR.
+A missing Secret keeps the pod from starting.
 .TP
 .B -w
 Wait for the job to end, print its log to standard error and exit with its result.
@@ -151,18 +164,18 @@ A group of the caller alone, as the user private groups of EL and Debian are, ke
 from other users.
 .TP
 .B SMI_K8S_CAPABILITIES
-The capabilities added to the container, default \fBAUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, SETGID,
-SETUID\fR, all others dropped: what \fBsudo\fR needs to switch to root, and what the root phase needs to
-link into /opt, install and change owners.
-They are root's only; the user of the image has none of them, and after the root drop no way to get them.
-Empty adds none, so sudo fails and everything runs as the user of the image.
+The capabilities added to the container, all others dropped.
+Directly none; with \fB-p\fR \fBSETUID, SETGID, SETPCAP\fR, what \fBsetpriv\fR needs to switch the user
+and empty the bounding set.
+Root links into /opt without more, as it owns /opt; a \fIROOT_SCRIPT\fR that installs or changes owners
+may need \fBCHOWN, DAC_OVERRIDE, FOWNER\fR added here.
+They are root's only; after the drop the command has none of them and no way to get them.
 .TP
 .B SMI_K8S_RUN_AS_USER
 .TQ
 .B SMI_K8S_RUN_AS_GROUP
-User and group ids instead of the \fBUSER\fR of the image, unset by default.
-The user needs the sudoers entry of the image, which names the image's user, so another id runs
-without the root phase.
+User and group ids instead of the \fBUSER\fR of the image when the command runs directly, unset by
+default; \fB-p\fR sets both to \fB0\fR.
 .TP
 .BR SMI_K8S_CPU_REQUEST ", " SMI_K8S_CPU_LIMIT
 CPU the job is given and may use at most, default \fB100m\fR and \fB1\fR, in Kubernetes quantities.
@@ -219,13 +232,20 @@ Only the own job directory is mounted, as a \fBsubPath\fR, and the share read-on
 No service account token is mounted.
 .TP
 .B Root phase
-Privilege escalation is allowed for \fBsudo\fR, a setuid program, and root has the capabilities of
-\fBSMI_K8S_CAPABILITIES\fR.
-\fBDAC_OVERRIDE\fR lets root read and write all files of the container, the job directory included,
-and a file root writes there is root's, which the caller cannot remove from a subdirectory.
-After the root drop the image has neither the sudoers file nor the sudo command, and the command runs
-as an ordinary user without capabilities.
+Privilege escalation is never allowed, so a setuid program such as \fBsudo\fR gives nothing.
+Directly the command has no capabilities at all.
+With \fB-p\fR root has \fBSMI_K8S_CAPABILITIES\fR until the drop; a file root writes into the job
+directory is root's, which the caller cannot remove from a subdirectory.
+Before the drop sudo is deleted too, the sudoers files and the sudo command, in case a later bug of the
+runtime or the kernel would make it usable again.
+After it the command runs as \fIUSER\fR with no capabilities, an empty bounding set and no new
+privileges.
 \fIROOT_SCRIPT\fR and the image are trusted, the command need not be.
+.TP
+.B Secrets
+The command reads the values of \fB-s\fR, as it has to use them, so a command that may be hostile, such
+as an AI agent fed with untrusted text, can also send them anywhere it can reach.
+Give a job a key of its own with a spending limit, and restrict its egress; see \fBNetwork\fR.
 .TP
 .B System calls
 The pod runs with the \fBRuntimeDefault\fR seccomp profile of the container runtime, which shuts out
@@ -324,17 +344,24 @@ others.
 .TP
 .B Pod Security
 The \fBbaseline\fR and \fBrestricted\fR Pod Security Standards refuse \fBhostPath\fR volumes, and
-\fBrestricted\fR privilege escalation too, so the jobs are refused in a namespace that enforces them.
+\fBrestricted\fR the root start of \fB-p\fR too, so the jobs are refused in a namespace that enforces
+them.
 .PP
 A check of the mount by this command would see the machine
 .B kubectl
 runs on only, not the node the pod lands on, so the mount order of the kubelet is the safeguard.
 .SH EXAMPLES
 .PP
-Show the user the command runs as; the output is in the job log:
+Show the user the command runs as, the \fBUSER\fR of the image; the output is in the job log:
 .IP
 .nf
 smi-k8s-job-apply -w setmyinfo/setmy-info-rocky-java-ci:latest id
+.fi
+.PP
+Any image, run directly:
+.IP
+.nf
+smi-k8s-job-apply -w alpine:3.21 ls -la /
 .fi
 .PP
 Write the output of a shell line into the job directory:
@@ -343,17 +370,20 @@ Write the output of a shell line into the job directory:
 smi-k8s-job-apply setmyinfo/setmy-info-rocky-java-ci:latest sh -c 'java -version 2> java.txt'
 .fi
 .PP
-Install as root first, with a root script of the image, then build as the user:
+Link the alternatives and install as root first, with a root script of the image, then build as
+\fBjenkins\fR:
 .IP
 .nf
-smi-k8s-job-apply -w -r do-install-node setmyinfo/setmy-info-rocky-java-ci:latest mvn -v
+CAPABILITIES="SETUID, SETGID, SETPCAP, CHOWN, DAC_OVERRIDE, FOWNER"
+SMI_K8S_CAPABILITIES="${CAPABILITIES}" smi-k8s-job-apply -w -p jenkins -r do-install-node \\
+    setmyinfo/setmy-info-rocky-java-ci:latest mvn -v
 .fi
 .PP
-Run three in parallel, each in a job directory of its own:
+Run three in parallel as \fBmicroservice\fR, each in a job directory of its own:
 .IP
 .nf
 for HOST in example.com example.org example.net; do
-    smi-k8s-job-apply setmyinfo/setmy-info-rocky:latest sh -c "curl -sI https://${HOST} > ${HOST}.txt"
+    smi-k8s-job-apply -p microservice setmyinfo/setmy-info-rocky:latest sh -c "curl -sI https://${HOST} > ${HOST}.txt"
 done
 .fi
 .PP
@@ -361,9 +391,21 @@ Download, then unpack in the same job directory:
 .IP
 .nf
 DIR=$(smi-k8s-job-dir)
-smi-k8s-job-apply -w -d "${DIR}" setmyinfo/setmy-info-rocky:latest curl -LfsS -o a.tar.gz https://example.com/a.tar.gz
-smi-k8s-job-apply -w -d "${DIR}" setmyinfo/setmy-info-rocky:latest tar xzf a.tar.gz
+smi-k8s-job-apply -w -d "${DIR}" -p microservice setmyinfo/setmy-info-rocky:latest curl -LfsS -o a.tar.gz https://example.com/a.tar.gz
+smi-k8s-job-apply -w -d "${DIR}" -p microservice setmyinfo/setmy-info-rocky:latest tar xzf a.tar.gz
 ls "${DIR}"
+.fi
+.PP
+Run an AI agent CLI of the image as \fBmicroservice\fR on files prepared in the job directory, with its
+API key from a Secret made from a file of mode 0600 holding \fBANTHROPIC_API_KEY=...\fR, so the key is
+not on a command line; \fBagent-cli --non-interactive\fR stands for the headless mode of the tool:
+.IP
+.nf
+kubectl create secret generic anthropic-api --from-env-file="${HOME}/.anthropic.env"
+DIR=$(smi-k8s-job-dir)
+cp PROMPT.md TASKLIST.md "${DIR}/"
+SMI_K8S_MEMORY_LIMIT=4Gi SMI_K8S_DEADLINE=14400 smi-k8s-job-apply -w -d "${DIR}" -p microservice \\
+    -s anthropic-api IMAGE sh -c 'agent-cli --non-interactive "$(cat PROMPT.md)"'
 .fi
 .PP
 See the YAML without applying it:
@@ -381,6 +423,7 @@ Report smi-k8s-job-apply bugs to \fIinfo@setmy.info\fR
 .SH "SEE ALSO"
 .PP
 .BR smi-k8s-download (1),
+.BR smi-container-run (1),
 .BR smi-k8s-job-dir (1),
 .BR smi-k8s-volume-location (1),
 .BR smi-k8s-volume-location-prefix (1),
@@ -388,6 +431,7 @@ Report smi-k8s-job-apply bugs to \fIinfo@setmy.info\fR
 .BR smi-k8s-location (1),
 .BR smi-k8s-jobs-location (1),
 .BR smi-k8s-home-jobs-location (1),
-.BR smi-docker-command (1),
+.BR smi-k8s-secret-set (1),
 .BR smi-alternative-activate (1),
+.BR setpriv (1),
 .BR kubectl (1)

@@ -2,7 +2,8 @@
 
 # Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
 
-ALTERNATIVE_OPT_DIR="$(smi-alternative-location)/opt"
+ALTERNATIVE_DIR=$(smi-alternative-location) && [ -n "${ALTERNATIVE_DIR}" ] || exit 1
+ALTERNATIVE_OPT_DIR="${ALTERNATIVE_DIR}/opt"
 OPT_DIR=${SMI_ALTERNATIVE_OPT_TARGET:-/opt}
 [ -d "${ALTERNATIVE_OPT_DIR}" ] || exit 0
 STATUS=0

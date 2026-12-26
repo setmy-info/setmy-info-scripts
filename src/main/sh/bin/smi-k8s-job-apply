@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
 
 usage() {
-    echo "Usage: smi-k8s-job-apply [-j JOB] [-n NAMESPACE] [-d JOB_ID|JOB_DIR] [-r ROOT_SCRIPT] [-w] IMAGE COMMAND [PARAMETER ...]" >&2
+    echo "Usage: smi-k8s-job-apply [-j JOB] [-n NAMESPACE] [-d JOB_ID|JOB_DIR] [-p USER [-r ROOT_SCRIPT]] [-s SECRET ...] [-w] IMAGE COMMAND [PARAMETER ...]" >&2
     exit 1
 }
 
@@ -14,29 +14,48 @@ json() {
 
 SMI_K8S_JOB=${SMI_K8S_JOB:-hostpath}
 SMI_K8S_JOB_ID=
-ROOT_SCRIPT=${SMI_K8S_ROOT_SCRIPT:-true}
+PREPARE_USER=${SMI_K8S_PREPARE_USER:-}
+ROOT_SCRIPT=${SMI_K8S_ROOT_SCRIPT:-}
+SECRETS=${SMI_K8S_SECRETS:-}
 WAIT=
-while getopts j:n:d:r:w OPTION; do
+while getopts j:n:d:p:r:s:w OPTION; do
     case "${OPTION}" in
         j) SMI_K8S_JOB=${OPTARG} ;;
         n) SMI_K8S_NAMESPACE=${OPTARG} ;;
         d) SMI_K8S_JOB_ID=${OPTARG} ;;
+        p) PREPARE_USER=${OPTARG} ;;
         r) ROOT_SCRIPT=${OPTARG} ;;
+        s) SECRETS="${SECRETS} ${OPTARG}" ;;
         w) WAIT=1 ;;
         *) usage ;;
     esac
 done
 shift $((OPTIND - 1))
 [ $# -ge 2 ] || usage
+[ -z "${ROOT_SCRIPT}" ] || [ -n "${PREPARE_USER}" ] || { echo "-r needs -p USER" >&2; exit 1; }
 JOB_FILE=$(smi-k8s-job-location "${SMI_K8S_JOB}") || exit 1
 
 SMI_K8S_IMAGE=${1}
 shift
+if [ -n "${PREPARE_USER}" ]; then
+    set -- smi-container-run -u "${PREPARE_USER}" ${ROOT_SCRIPT:+-r "${ROOT_SCRIPT}"} "$@"
+    SMI_K8S_RUN_AS_USER=0
+    SMI_K8S_RUN_AS_GROUP=0
+    SMI_K8S_CAPABILITIES=${SMI_K8S_CAPABILITIES-SETUID, SETGID, SETPCAP}
+fi
 SMI_K8S_COMMAND=
-for PARAMETER in "${ROOT_SCRIPT}" "$@"; do
+for PARAMETER in "$@"; do
     SMI_K8S_COMMAND="${SMI_K8S_COMMAND:+${SMI_K8S_COMMAND}, }$(json "${PARAMETER}")"
 done
 SMI_K8S_COMMAND="[${SMI_K8S_COMMAND}]"
+SMI_K8S_ENV_FROM=
+for SECRET in ${SECRETS}; do
+    case "${SECRET}" in
+        *[!a-z0-9.-]* | [!a-z0-9]* | *[!a-z0-9]) echo "Not a secret name: ${SECRET}" >&2; exit 1 ;;
+    esac
+    SMI_K8S_ENV_FROM="${SMI_K8S_ENV_FROM:+${SMI_K8S_ENV_FROM}, }{\"secretRef\": {\"name\": \"${SECRET}\"}}"
+done
+SMI_K8S_ENV_FROM=${SMI_K8S_ENV_FROM:+[${SMI_K8S_ENV_FROM}]}
 RUN_ID=$({ cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen; } | tr 'A-Z' 'a-z') || exit 1
 JOB_ID=${SMI_K8S_JOB_ID%/}
 case "${JOB_ID}" in
@@ -59,7 +78,7 @@ SMI_K8S_NAMESPACE=${SMI_K8S_NAMESPACE:-default}
 SMI_K8S_RUN_AS_USER=${SMI_K8S_RUN_AS_USER-}
 SMI_K8S_RUN_AS_GROUP=${SMI_K8S_RUN_AS_GROUP-}
 SMI_K8S_JOB_GROUP=${SMI_K8S_JOB_GROUP:-$(id -g)}
-SMI_K8S_CAPABILITIES=${SMI_K8S_CAPABILITIES-AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID}
+SMI_K8S_CAPABILITIES=${SMI_K8S_CAPABILITIES-}
 SMI_K8S_ALTERNATIVE_PATH=${SMI_K8S_ALTERNATIVE_PATH:-$(smi-var-location)/software}
 SMI_K8S_TTL=${SMI_K8S_TTL:-86400}
 SMI_K8S_DEADLINE=${SMI_K8S_DEADLINE-3600}
@@ -70,7 +89,7 @@ SMI_K8S_MEMORY_LIMIT=${SMI_K8S_MEMORY_LIMIT-1Gi}
 SMI_K8S_STORAGE_LIMIT=${SMI_K8S_STORAGE_LIMIT-1Gi}
 SMI_K8S_RUNTIME_CLASS=${SMI_K8S_RUNTIME_CLASS-}
 SMI_K8S_PULL_POLICY=${SMI_K8S_PULL_POLICY-Always}
-export SMI_K8S_JOB SMI_K8S_IMAGE SMI_K8S_COMMAND SMI_K8S_JOB_ID SMI_K8S_JOB_NAME SMI_K8S_JOB_DIR \
+export SMI_K8S_JOB SMI_K8S_IMAGE SMI_K8S_COMMAND SMI_K8S_ENV_FROM SMI_K8S_JOB_ID SMI_K8S_JOB_NAME SMI_K8S_JOB_DIR \
     SMI_K8S_NAMESPACE SMI_K8S_VOLUME_PATH SMI_K8S_RUN_AS_USER SMI_K8S_RUN_AS_GROUP SMI_K8S_SELINUX_LEVEL SMI_K8S_TTL \
     SMI_K8S_DEADLINE SMI_K8S_CPU_REQUEST SMI_K8S_CPU_LIMIT SMI_K8S_MEMORY_REQUEST SMI_K8S_MEMORY_LIMIT \
     SMI_K8S_STORAGE_LIMIT SMI_K8S_RUNTIME_CLASS SMI_K8S_PULL_POLICY SMI_K8S_JOB_GROUP SMI_K8S_CAPABILITIES \

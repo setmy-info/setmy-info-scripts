@@ -440,7 +440,8 @@ share-owned profiles for everything that does not.
 ## 8. What none of these fixes
 
 - The 9 `dnf` packages and the 28 that install into `~/.local`, a `.venv` or the SMI lib directory cannot be
-  served from a share by any of this. They stay in the image or stay per user.
+  served from a share by any of this. They stay in the image or stay per user. [Section 10](#10-packages-outside-opt)
+  lists them one by one with the ways to bring most of them under `/opt`.
 - The base images keep unpacking a JDK and a Node into `/opt` of their own. As long as they do, solution B has
   a directory in the way and the image stays fat. Thinning `setmy-info-rocky-java` and `-node` is a
   `setmy-info-docker` change, separate from everything here, and it is what finally makes the start fast.
@@ -488,4 +489,160 @@ Install side F:      [ ] yes, needed   [ ] not now
 Manifest G:          [ ] yes   [ ] later
 
 Thin the base images in setmy-info-docker:   [ ] yes, as a follow-up   [ ] leave them as they are
+```
+
+## 10. Packages outside `/opt`
+
+Added 2026-12-27. Every `.package` file was checked for where its install function puts the software, and the
+vendor installers it runs were read for where they put theirs. Solution B serves only what lives under `/opt`,
+`/opt/setmy.info` excepted, so everything below is either not served by the share today or served only by
+luck. The packages that install fully under `/opt` (most tarballs, `llama`, `ollama`, `vllm`, the source
+builds) are not listed. `all` (a list), `jenkins_home` and `nsis` (no install step) have nothing to serve.
+
+### 10.1 What installs elsewhere
+
+| Package                               | Installs to today                                                                           | How                            | Way out, 10.2 |
+|---------------------------------------|---------------------------------------------------------------------------------------------|--------------------------------|---------------|
+| `claude`                              | `~/.local/bin/claude`, `~/.local/share/claude/versions`                                     | vendor `install.sh`            | S1            |
+| `cursor`                              | `~/.local/bin/{cursor-agent,agent}`, `~/.local/share/cursor-agent/versions`                 | vendor `install`               | S1            |
+| `codex`                               | `~/.local/bin` (`CODEX_INSTALL_DIR`), `~/.codex`                                            | vendor `install.sh`            | S2, S1        |
+| `antigravity`                         | `~/.local/bin/agy`                                                                          | vendor `install.sh` (`--dir`)  | S2            |
+| `qwen`                                | not checked: the TLS certificate of its OSS host did not verify from here                   | vendor `install.sh`            | S1 probably   |
+| `codewhale`                           | the prefix of the `node` on the PATH, so inside `/opt/node-VERSION`                         | `npm install -g`               | S9            |
+| `hf`                                  | `/opt/hf/cli/venv`, but the command link in `/usr/local/bin/hf`                             | vendor `install.sh`            | S2            |
+| `opentofu`                            | `/opt/opentofu` unversioned, link `/usr/local/bin/tofu`                                     | vendor `install.sh standalone` | S2            |
+| `awscli`                              | `/usr/local/aws-cli`, links in `/usr/local/bin`                                             | vendor `aws/install`           | S2            |
+| `kubectl`                             | `/usr/bin/kubectl`                                                                          | `dnf`                          | S3            |
+| `minikube`                            | `/usr/bin/minikube`                                                                         | `rpm`                          | S3            |
+| `vscode`                              | `/usr/share/code`, `/usr/bin/code`                                                          | `dnf` of the RPM               | S3            |
+| `dvc`                                 | `/usr/bin/dvc`, `/usr/lib/dvc`                                                              | `dnf`, vendor repository       | S5            |
+| `libreoffice`                         | `/opt/libreofficeX.Y` and `/usr/bin`, `/usr/share` integration                              | `dnf` of the RPMs              | S4            |
+| `docker`                              | system packages, daemon and service                                                         | `dnf`, vendor repository       | S8, CLI by S3 |
+| `k3s`                                 | `/usr/local/bin/k3s`, systemd unit, firewall rules                                          | vendor binary                  | S8            |
+| `nginx`                               | system package and service                                                                  | `dnf`                          | S8            |
+| `neo4j`                               | system package and service                                                                  | `dnf`, vendor repository       | S8 or S3      |
+| `opensearch`                          | system package and service                                                                  | `dnf`, vendor repository       | S8 or S3      |
+| `opensearch-dashboard`                | system package and service                                                                  | `dnf`, vendor repository       | S8 or S3      |
+| `jupyter`                             | the `.venv` of the current project                                                          | `smi-prepare-venv`             | S5            |
+| `mcp`                                 | the `.venv` of the current project                                                          | `smi-prepare-venv`             | S6            |
+| `pytorch`                             | the `.venv` of the current project                                                          | `smi-prepare-venv`             | S6            |
+| `scikit`                              | the `.venv` of the current project                                                          | `smi-prepare-venv`             | S6            |
+| `tensorflow`                          | the `.venv` of the current project                                                          | `smi-prepare-venv`             | S6            |
+| `tinker`                              | the `.venv` of the current project                                                          | `smi-prepare-venv`             | S6            |
+| `derby`, `h2`, `pgjdbc`, `sqlitejdbc` | `$(smi-lib-location)/jdbc`, inside `/opt/setmy.info`                                        | copy of the jar                | S7            |
+| `greenmail`, `jenkins`, `jpm`         | `$(smi-lib-location)`                                                                       | copy of the jar or war         | S7            |
+| `selenium`                            | the jar in `$(smi-lib-location)`, `chromedriver` and `geckodriver` in `$(smi-bin-location)` | copy                           | S7, S3        |
+| `smi`                                 | the toolset RPM itself, `/opt/setmy.info`                                                   | `rpm`                          | stays         |
+
+Smaller host integration that is fine to keep outside: `camundam` writes `/usr/share/applications/camundam.desktop`,
+`forgejo` prints how to enable its systemd unit. Neither is software the share would serve.
+
+The profiles follow the installs: `claude.profile` and `antigravity.profile` put `~/.local/bin` on the PATH,
+so even with the binary on the share they would not find it.
+
+### 10.2 Ways to bring them under `/opt`
+
+Each way keeps the rule of the rest of the toolset: the software in `/opt/NAME-VERSION`, `/opt/NAME` a link
+made by `makeOptLink`, and a profile that puts `/opt/NAME/bin` on the PATH. A `/usr/local/bin` or `~/.local/bin`
+link is what breaks the share, because `smi-alternative-activate` links only `/opt` entries.
+
+**S1. Redirect `HOME` for a vendor installer.** The pattern of `llama.package`: the download step runs the
+official installer with `HOME` set to a staging directory, so its `~/.local/...` lands there, and the install
+step copies the result into `/opt/NAME-VERSION/bin`. The installer stays the official one and still checks its
+checksums; the real home is untouched.
+
+- Fits `claude` (the binary is self-contained), `cursor` (a versions directory plus links: copy the versions
+  directory, rebuild the links) and most likely `qwen`.
+- The tools update themselves into `~/.local` at runtime. That has to be switched off in the profile, for
+  example `DISABLE_AUTOUPDATER=1` for Claude Code, or the first run puts a private copy back into the home
+  directory. Updates then come from the package version, like every other package.
+- Their settings and state, `~/.claude`, `~/.codex`, `~/.cursor`, stay per user; that is data, not software.
+- For `claude` there is also the direct way the installer itself takes: download the release binary of
+  `https://downloads.claude.ai/claude-code-releases` and check it against the SHA-256 of the release manifest.
+  It is shorter, but re-implements the installer, so S1 is preferred.
+
+**S2. Use the installer's own prefix option.** Several installers already take a target:
+
+| Package       | Option                                                                                                  |
+|---------------|---------------------------------------------------------------------------------------------------------|
+| `antigravity` | `install.sh --dir /opt/antigravity-VERSION/bin`                                                         |
+| `codex`       | `CODEX_INSTALL_DIR=/opt/codex-VERSION/bin`; `CODEX_HOME` stays per user                                 |
+| `awscli`      | `aws/install --install-dir /opt/awscli-VERSION --bin-dir /opt/awscli-VERSION/bin`                       |
+| `opentofu`    | `install-opentofu.sh --install-method standalone --install-path /opt/opentofu-VERSION --symlink-path -` |
+| `hf`          | `HF_CLI_BIN_DIR=/opt/hf/bin` instead of `/usr/local/bin`, and an `hf.profile`                           |
+
+These are the cheapest changes: one line in the package and a two-line profile each. Unversioned installers
+(`antigravity`, `codex`, `hf`) need the version read after the install, from `--version`, to name the directory,
+or a fixed `/opt/NAME` with no version.
+
+**S3. Take the vendor's release binary or tarball instead of the distribution package.** The pattern of
+`ollama.package`: the same artifact the vendor's installer or repository delivers, unpacked to `/opt`.
+
+- `kubectl`: `https://dl.k8s.io/release/vVERSION/bin/linux/amd64/kubectl` with its `.sha256`.
+- `minikube`: the `minikube-linux-amd64` release binary.
+- `vscode`: the `code-stable-x64` tar.gz of the release; the desktop file stays a host matter.
+- `docker`: the CLI only, from `https://download.docker.com/linux/static/stable/x86_64/`, for containers that
+  talk to a socket. The daemon stays on the host (S8).
+- `chromedriver`, `geckodriver` of `selenium`: `/opt/chromedriver-VERSION`, `/opt/geckodriver-VERSION`, on the
+  PATH by profile, instead of a copy into the SMI bin directory.
+- `neo4j`, `opensearch`, `opensearch-dashboard`: they have tarball distributions that run from `/opt`, if they
+  are wanted as tools rather than as services.
+
+**S4. Unpack an RPM instead of installing it.** `rpm2cpio FILE.rpm | cpio -idm` into a staging directory and
+move its `/opt` part. The LibreOffice RPMs already put the program in `/opt/libreofficeX.Y`; only the `/usr`
+desktop integration RPM is left out. Works for RPMs whose files are relocatable and that need no scriptlets.
+
+**S5. One venv per tool under `/opt`.** The pattern of `vllm.package`: `python3 -m venv /opt/NAME-VERSION/venv`,
+`pip install NAME==VERSION`, and `/opt/NAME-VERSION/bin/NAME` linked to the command, so only the command gets
+on the PATH. For pip packages that are command-line tools: `dvc` (it is on PyPI), `jupyter` (the `jupyter`
+command with JupyterLab), and the command-line part of `mcp`. The venv links to the `python3` it was made
+with, so `/opt/python` has to be served too, which it is.
+
+**S6. A wheelhouse on the share for project venvs.** The library packages (`pytorch`, `scikit`, `tensorflow`,
+`tinker`, the libraries of `mcp`) belong in the venv of a project, and that stays. What the share can serve is
+the download: `pip download -r NAME-requirements.txt -d /opt/wheels-NAME-VERSION` once, and
+`smi-prepare-venv` with `PIP_FIND_LINKS=/opt/wheels` (and `PIP_NO_INDEX=1` when offline) installs from it.
+PyTorch's several GiB then come from the share instead of the network in every container. Wheels are tied to
+the Python version and the platform; one wheelhouse per Python minor version.
+
+**S7. Jars under `/opt`, the SMI lib directory linking to them.** `/opt/setmy.info` is the toolset itself and
+`smi-alternative-activate` skips it on purpose, so a jar copied into `$(smi-lib-location)` is only in the image
+it was installed in. Instead: `/opt/h2-VERSION/h2.jar`, `/opt/h2` the link, and
+`$(smi-lib-location)/jdbc/h2.jar` a symbolic link to `/opt/h2/h2.jar`, which resolves once the share is
+activated. Same for `derby`, `pgjdbc`, `sqlitejdbc`, `greenmail`, `jenkins`, `jpm` and the selenium jar. The
+commands that use them keep their paths.
+
+**S8. Services stay out of the share.** `docker` (daemon), `k3s`, `nginx`, and `neo4j`, `opensearch`,
+`opensearch-dashboard`, `forgejo` as services, need users, units, ports and state on a host. They belong in the
+host install or in their own container images, not in a tool share. `freenginx` already shows the tool
+variant under `/opt` for nginx.
+
+**S9. npm packages with their own prefix.** `npm install -g --prefix /opt/NAME-VERSION NAME@VERSION` puts the
+package in `/opt/NAME-VERSION/lib/node_modules` and its command in `/opt/NAME-VERSION/bin`, so `codewhale` no
+longer lives inside the `node` directory, where it disappears with the next `node` version. It still needs a
+`node` on the PATH, which the share serves.
+
+### 10.3 Proposed order
+
+1. S2 for `hf`, `opentofu`, `awscli`, `antigravity`, `codex`: a line each.
+2. S3 for `kubectl`, `minikube` and the selenium drivers, S9 for `codewhale`.
+3. S1 for `claude`, `cursor`, `qwen`, with the self-update switched off in their profiles, and the profiles
+   moved from `~/.local/bin` to `/opt/NAME/bin`.
+4. S5 for `dvc` and `jupyter`, S7 for the jars.
+5. S6, the wheelhouse, when the Python images are thinned.
+6. S4 for `libreoffice` and S3 for `vscode`, if desktop tools are wanted from the share at all.
+7. S8 stays as it is.
+
+```
+Way per package, mark what to do:
+S1 HOME redirect:      [ ] claude   [ ] cursor   [ ] qwen
+S2 installer prefix:   [ ] hf   [ ] opentofu   [ ] awscli   [ ] antigravity   [ ] codex
+S3 release binary:     [ ] kubectl   [ ] minikube   [ ] vscode   [ ] docker CLI   [ ] selenium drivers
+                       [ ] neo4j   [ ] opensearch   [ ] opensearch-dashboard
+S4 unpacked RPM:       [ ] libreoffice
+S5 tool venv:          [ ] dvc   [ ] jupyter   [ ] mcp
+S6 wheelhouse:         [ ] yes   [ ] later
+S7 jars under /opt:    [ ] all   [ ] jdbc drivers only   [ ] later
+S9 npm prefix:         [ ] codewhale
+Unversioned installers (antigravity, codex, hf): [ ] version read after install   [ ] fixed /opt/NAME
 ```

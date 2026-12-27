@@ -1,0 +1,15 @@
+HF_NAME=hf
+HF_INSTALL_URL=https://hf.co/cli/install.sh
+HF_DOWNLOAD_DIR=${HOME_PACKAGES_DIR}/${HF_NAME}
+
+# https://hf.co/cli/install.sh
+
+hf_download_func() {
+    rm -f ${HF_DOWNLOAD_DIR}/install.sh
+    smi-download ${HF_INSTALL_URL} ${HF_DOWNLOAD_DIR}/install.sh
+}
+
+hf_install_func() {
+    sudo env PATH="${PATH}" HF_HOME=/opt/${HF_NAME} HF_CLI_BIN_DIR=/usr/local/bin \
+        bash ${HF_DOWNLOAD_DIR}/install.sh --force --no-modify-path --exclude-skill
+}

@@ -428,6 +428,32 @@ GitLab CLI, from the GitLab release tar.gz, unpacked to
 .I /opt/glab
 being a link to it.
 .TP
+.B hf
+Hugging Face CLI, the
+.B hf
+command, by its official installer, the unversioned latest install.sh of hf.co, which each download
+fetches again into
+.IR hf .
+The install runs it as root with
+.B HF_HOME=/opt/hf
+and
+.BR HF_CLI_BIN_DIR=/usr/local/bin ,
+so it makes the venv
+.I /opt/hf/cli/venv
+of the
+.B python3
+on the PATH, 3.10 or newer, installs the latest huggingface_hub into it and links
+.I /usr/local/bin/hf
+to its command, so
+.B hf
+is on the standard PATH and needs no profile, and the python3 and pip of the venv are not; with
+.B --force
+it starts from a new venv, and with
+.B --no-modify-path
+and
+.B --exclude-skill
+it changes no shell file and installs no skill for AI agents.
+.TP
 .B bb-cli
 Bitbucket CLI, the
 .B bb

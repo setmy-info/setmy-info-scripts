@@ -1993,6 +1993,27 @@ class GlabDriverExecute extends DriverExecuteBase implements DriverExecute, Name
     }
 }
 
+class HfDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://pypi.org/project/huggingface-hub/2.8.0/
+        // releases/latest is the newest release that is not a prerelease; its name is a long title, the tag is the version.
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def version = json.tag_name.replaceAll(/^v/, '')
+        println "https://pypi.org/project/huggingface-hub/${version}/"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/huggingface/huggingface_hub/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "hf"
+    }
+}
+
 class BbCliDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2304,6 +2325,7 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new ElanDriverExecute(), rulesRegister)
     fillWithRules(new GhDriverExecute(), rulesRegister)
     fillWithRules(new GlabDriverExecute(), rulesRegister)
+    fillWithRules(new HfDriverExecute(), rulesRegister)
     fillWithRules(new BbCliDriverExecute(), rulesRegister)
     fillWithRules(new LFEDriverExecute(), rulesRegister)
     fillWithRules(new ZookeeperDriverExecute(), rulesRegister)

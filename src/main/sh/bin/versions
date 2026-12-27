@@ -35,6 +35,8 @@ gh --version
 echo ######################
 glab --version
 echo ######################
+hf version
+echo ######################
 sbcl --version
 echo ######################
 bazel version

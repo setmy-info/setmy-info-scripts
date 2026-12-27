@@ -151,7 +151,7 @@ check "dispatcher: two backends" 2 "${STATUS}"
 run "${T}/disp/smi-hf-dl" -b wget
 check "dispatcher: unknown backend" 2 "${STATUS}"
 
-repo config.json model.safetensors modeling_qa.py pytorch_model.bin weights.pkl archive.zip README.md tokenizer.json notes.txt
+repo config.json model.safetensors modeling_qa.py pytorch_model.bin weights.pkl archive.zip README.md tokenizer.json notes.txt chat_template.jinja processor_config.json preprocessor_config.json hf_quant_config.json
 run smi-hf-dl ${A} -r 'Qwen' --dry-run
 check "repository id without a model" 2 "${STATUS}"
 run smi-hf-dl ${A} -r 'Qwen/../x' --dry-run
@@ -189,6 +189,7 @@ contains "blocks .zip" "\[BLOCK\] archive.zip" "${T}/err"
 contains "blocks .bin without --allow-bin" "\[BLOCK\] pytorch_model.bin" "${T}/err"
 contains "skips other files" "\[SKIP\] notes.txt" "${T}/err"
 contains "gets weights" "GET model.safetensors" "${T}/err"
+for M in chat_template.jinja processor_config.json preprocessor_config.json hf_quant_config.json; do contains "gets ${M}" "GET ${M}" "${T}/err"; done
 check "dry run downloads nothing" no "$([ -d "${T}/models/Qwen/model" ] && echo yes || echo no)"
 lacks "dry run fetches no file" "/resolve/" "${T}/fx/curl.log"
 run smi-hf-dl ${A} -r Qwen/model --dry-run --allow-bin

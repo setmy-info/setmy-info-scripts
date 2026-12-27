@@ -5,7 +5,7 @@ SMI_HF_HOST=https://huggingface.co
 SMI_HF_TAB=$(printf '\t')
 SMI_HF_NL='
 '
-SMI_HF_METADATA=" config.json tokenizer.json tokenizer_config.json generation_config.json special_tokens_map.json vocab.json merges.txt tokenizer.model LICENSE README.md "
+SMI_HF_METADATA=" config.json tokenizer.json tokenizer_config.json generation_config.json special_tokens_map.json vocab.json merges.txt tokenizer.model chat_template.jinja processor_config.json preprocessor_config.json hf_quant_config.json LICENSE README.md "
 SMI_HF_CHECKSUMS=" SHA256SUMS checksums.txt "
 
 hf_log() {

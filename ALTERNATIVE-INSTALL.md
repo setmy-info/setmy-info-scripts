@@ -22,13 +22,13 @@ away and the restricted user takes over. That root window stays; what must leave
 
 ### 2.1 Download and install
 
-| File | What it does |
-| --- | --- |
-| `src/main/sh/bin/smi-download-package` | `createHomePackagesFolder`, `downloadPackages ${*}` |
-| `src/main/sh/bin/smi-build-package` | `buildPackages ${*}` |
-| `src/main/sh/bin/smi-install-package` | `installPackages ${*}` |
-| `src/main/sh/packages/lib/packages.sh` | the whole mechanism, 85 lines |
-| `src/main/sh/packages/lib/packages/*.package` | 108 package definitions |
+| File                                          | What it does                                        |
+|-----------------------------------------------|-----------------------------------------------------|
+| `src/main/sh/bin/smi-download-package`        | `createHomePackagesFolder`, `downloadPackages ${*}` |
+| `src/main/sh/bin/smi-build-package`           | `buildPackages ${*}`                                |
+| `src/main/sh/bin/smi-install-package`         | `installPackages ${*}`                              |
+| `src/main/sh/packages/lib/packages.sh`        | the whole mechanism, 85 lines                       |
+| `src/main/sh/packages/lib/packages/*.package` | 108 package definitions                             |
 
 `packages.sh` has exactly two configurable locations, both at the top of the file:
 
@@ -72,11 +72,11 @@ easy part.
 
 ### 2.3 Profiles
 
-| File | What it does |
-| --- | --- |
-| `src/main/sh/lib/profiles.sh` | `loadProfiles`, 24 lines |
-| `src/main/sh/term/lib/profiles/*.profile` | 109 profiles |
-| `src/main/sh/bin/term`, `term-activate`, `term-profile` | load, activate, edit |
+| File                                                    | What it does             |
+|---------------------------------------------------------|--------------------------|
+| `src/main/sh/lib/profiles.sh`                           | `loadProfiles`, 24 lines |
+| `src/main/sh/term/lib/profiles/*.profile`               | 109 profiles             |
+| `src/main/sh/bin/term`, `term-activate`, `term-profile` | load, activate, edit     |
 
 `loadProfiles` resolves each name against `${HOME}/.term/<name>.profile` first and
 `$(smi-lib-location)/profiles/<name>.profile` second, and recurses into `PROFILES` after sourcing, which is how
@@ -162,11 +162,11 @@ literal `/opt` in 175 files.
 FHS 3.0 reserves the top level of `/opt` for provider names, so `/opt/alternative` is not available to us;
 `setmy.info` is our name and everything of ours belongs under it. The candidates:
 
-| Option | Path in the container | Note |
-| --- | --- | --- |
+| Option | Path in the container         | Note                                                                                                                                               |
+|--------|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
 | **P1** | `/opt/setmy.info/alternative` | Inside the SMI tree, found with `$(smi-location)/alternative`. The RPM ships the empty directory as the mount point, as it ships `source-modules`. |
-| **P2** | `/opt/setmy.info/software` | The same, named after the export, `/var/opt/setmy.info/software`. |
-| **P3** | `/mnt/software` | Matches `/mnt/gintra`. FHS 3.0 §3.11 keeps `/mnt` for temporary mounts, so it is the weakest of the three for a permanent one. |
+| **P2** | `/opt/setmy.info/software`    | The same, named after the export, `/var/opt/setmy.info/software`.                                                                                  |
+| **P3** | `/mnt/software`               | Matches `/mnt/gintra`. FHS 3.0 §3.11 keeps `/mnt` for temporary mounts, so it is the weakest of the three for a permanent one.                     |
 
 On the **server** side, `/var/opt/setmy.info/software` is FHS 3.0 §5.5 correct — variable data of an `/opt`
 package — and it matches `/var/opt/setmy.info/gintra`. `/srv/setmy.info/software` (§3.17, data served by this
@@ -230,11 +230,11 @@ ever wrote `/opt/jdk` keeps working unchanged.
   blocks the link and has to be reported or removed, which in the end means thinning those images; the links
   are invisible in the deployment files, so a surprise is harder to trace.
 - **Options:**
-  - **B1** Link every entry of the share, or **B2** link only the names in `SMI_ALTERNATIVE_PACKAGES`.
-  - **B3** A real directory in the way is reported and skipped, or **B4** removed, or **B5** it stops the
-    command with a non-zero status.
-  - **B6** The command is called by the image's own root script, or **B7** `smi-docker-command` calls it itself
-    before the root script, so every container gets it for free.
+    - **B1** Link every entry of the share, or **B2** link only the names in `SMI_ALTERNATIVE_PACKAGES`.
+    - **B3** A real directory in the way is reported and skipped, or **B4** removed, or **B5** it stops the
+      command with a non-zero status.
+    - **B6** The command is called by the image's own root script, or **B7** `smi-docker-command` calls it itself
+      before the root script, so every container gets it for free.
 
 ### C. One prefix variable in profiles and packages
 
@@ -259,9 +259,9 @@ its pod spec.
   image is not expressible. Every path in the share must also exist in it — the share has to be complete. And
   it is a 175-file sweep.
 - **Options:**
-  - **C1** `SMI_OPT_DIR`, **C2** `SMI_ALTERNATIVE_DIR`, or **C3** `SMI_SOFTWARE_DIR` as the name.
-  - **C4** Profiles write the bare `${SMI_OPT_DIR}` and rely on the default being exported, or **C5** they write
-    `${SMI_OPT_DIR:-/opt}` and stand alone when sourced by hand.
+    - **C1** `SMI_OPT_DIR`, **C2** `SMI_ALTERNATIVE_DIR`, or **C3** `SMI_SOFTWARE_DIR` as the name.
+    - **C4** Profiles write the bare `${SMI_OPT_DIR}` and rely on the default being exported, or **C5** they write
+      `${SMI_OPT_DIR:-/opt}` and stand alone when sourced by hand.
 
 ### D. A prefix search list
 
@@ -295,12 +295,12 @@ image wins everywhere else, per tool, with no list to maintain anywhere: what th
   outside `loadProfiles` needs the function sourced too; "whichever exists wins" is implicit and will surprise
   somebody once.
 - **Options:**
-  - **D1** A space-separated list, easy in POSIX `for`, or **D2** colon-separated, which reads like `PATH` and
-    needs an `IFS` dance.
-  - **D3** The function lives in `profiles.sh`, or **D4** in a small `opt.sh` library that `profiles.sh`,
-    `packages.sh` and a stand-alone profile can all source.
-  - **D5** A name found nowhere falls back to `/opt/<name>` as above, or **D6** resolves to empty so the profile
-    can skip the `PATH` entry entirely.
+    - **D1** A space-separated list, easy in POSIX `for`, or **D2** colon-separated, which reads like `PATH` and
+      needs an `IFS` dance.
+    - **D3** The function lives in `profiles.sh`, or **D4** in a small `opt.sh` library that `profiles.sh`,
+      `packages.sh` and a stand-alone profile can all source.
+    - **D5** A name found nowhere falls back to `/opt/<name>` as above, or **D6** resolves to empty so the profile
+      can skip the `PATH` entry entirely.
 
 ### E. The share brings its own profiles
 
@@ -327,10 +327,10 @@ the prefix, so they are derived and not hand-kept.
   reduces but does not remove; only profiles are redirected, so a script with `/opt/jdk` in it still finds the
   image's copy.
 - **Options:**
-  - **E1** Home, share, system, as above, or **E2** share, home, system, if the share must win over a user's
-    own edit.
-  - **E3** The generator rewrites the system profiles, or **E4** the share holds hand-written profiles only, or
-    **E5** both: generate, then let a hand-written file in the share override.
+    - **E1** Home, share, system, as above, or **E2** share, home, system, if the share must win over a user's
+      own edit.
+    - **E3** The generator rewrites the system profiles, or **E4** the share holds hand-written profiles only, or **E5**
+      both: generate, then let a hand-written file in the share override.
 
 ### F. The install side: prefix and privilege in `packages.sh`
 
@@ -367,20 +367,20 @@ One source of truth for versions, no root anywhere, and an upgrade is the same t
 - **The prefix trap.** A source-built package bakes its prefix in, so `python314` prepared under
   `/var/opt/setmy.info/software/opt` and served as `/opt/setmy.info/alternative/opt` is broken. Three ways out,
   and this is the real content of decision D4:
-  - **F1** Prepare the tree at **the same path it is served at**: bind-mount or export the share so that the
-    preparing machine also sees `/opt/setmy.info/alternative`. Everything then works, source builds included.
-  - **F2** Serve only relocatable software — JDKs, `node`, `maven`, `gradle`, `groovy`, `go`, `cmake`, `ninja` —
-    and leave the source-built `python`, `erlang`, `elixir` in the image. Smallest scope, covers the stated use
-    case of java and node.
-  - **F3** Prepare the tree from **inside a container** built on the same image, which mounts the share at the
-    serving path and still has root: the same `.package` files, the same paths, a `smi-install-package` run as a
-    Kubernetes job, which is what `smi-k8s-job-apply` and `smi-k8s-run` of the
-    `feature/T-00009-parallel-kubernetes-download` branch do. Runtime pods then mount the same share read-only.
-    One image, two roles.
+    - **F1** Prepare the tree at **the same path it is served at**: bind-mount or export the share so that the
+      preparing machine also sees `/opt/setmy.info/alternative`. Everything then works, source builds included.
+    - **F2** Serve only relocatable software — JDKs, `node`, `maven`, `gradle`, `groovy`, `go`, `cmake`, `ninja` —
+      and leave the source-built `python`, `erlang`, `elixir` in the image. Smallest scope, covers the stated use
+      case of java and node.
+    - **F3** Prepare the tree from **inside a container** built on the same image, which mounts the share at the
+      serving path and still has root: the same `.package` files, the same paths, a `smi-install-package` run as a
+      Kubernetes job, which is what `smi-k8s-job-apply` and `smi-k8s-run` of the
+      `feature/T-00009-parallel-kubernetes-download` branch do. Runtime pods then mount the same share read-only.
+      One image, two roles.
 - **Options:**
-  - **F4** Sweep all 71 files at once, or **F5** a first wave of the tools that are actually shared — the
-    `latest` set of JDKs, maven, gradle, groovy, node, go, cmake, ninja — and extend later, or **F6** only
-    `makeOptLink` and the variables now, package definitions as each is needed.
+    - **F4** Sweep all 71 files at once, or **F5** a first wave of the tools that are actually shared — the
+      `latest` set of JDKs, maven, gradle, groovy, node, go, cmake, ninja — and extend later, or **F6** only
+      `makeOptLink` and the variables now, package definitions as each is needed.
 
 ### G. Bookkeeping on the share, optional
 
@@ -390,17 +390,17 @@ in this pod" into one command. Pure addition, available on top of any solution, 
 
 ## 6. Comparison
 
-| | A mount | B links | C one prefix | D prefix list | E share profiles |
-| --- | --- | --- | --- | --- | --- |
-| Files changed here | 0 | 0 | 175 | 175 | 1 |
-| New commands | 0 | 2 | 1 | 1 | 2 |
-| Needs root at start | no | **yes** | no | no | no |
-| Needs writable `/opt` | no | **yes** | no | no | no |
-| Mix share and image per tool | per mount | per entry | **no** | yes | yes |
-| Helps non-profile scripts that hard-code `/opt` | yes | yes | no | no | **no** |
-| Works outside containers | — | awkward | yes | yes | yes |
-| Deployment files carry the tool list | **yes** | no | no | no | no |
-| Works with a read-only root filesystem | yes | **no** | yes | yes | yes |
+|                                                 | A mount   | B links   | C one prefix | D prefix list | E share profiles |
+|-------------------------------------------------|-----------|-----------|--------------|---------------|------------------|
+| Files changed here                              | 0         | 0         | 175          | 175           | 1                |
+| New commands                                    | 0         | 2         | 1            | 1             | 2                |
+| Needs root at start                             | no        | **yes**   | no           | no            | no               |
+| Needs writable `/opt`                           | no        | **yes**   | no           | no            | no               |
+| Mix share and image per tool                    | per mount | per entry | **no**       | yes           | yes              |
+| Helps non-profile scripts that hard-code `/opt` | yes       | yes       | no           | no            | **no**           |
+| Works outside containers                        | —         | awkward   | yes          | yes           | yes              |
+| Deployment files carry the tool list            | **yes**   | no        | no           | no            | no               |
+| Works with a read-only root filesystem          | yes       | **no**    | yes          | yes           | yes              |
 
 ## 7. Recommendation
 

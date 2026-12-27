@@ -2014,6 +2014,67 @@ class HfDriverExecute extends DriverExecuteBase implements DriverExecute, Name, 
     }
 }
 
+class LlamaDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/ggml-org/llama.cpp/releases/tag/b13719
+        // latest of the llama.app installer bucket is the build it installs; the GitHub tag list is too long to search.
+        def version = new URL(getUrl()).text.trim()
+        if (!(version ==~ /b[0-9]+/)) throw new RuntimeException("No llama build in ${getUrl()}: ${version}")
+        println "https://github.com/ggml-org/llama.cpp/releases/tag/${version}"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://huggingface.co/buckets/ggml-org/install.sh/resolve/latest"
+    }
+
+    @Override
+    String getName() {
+        return "llama"
+    }
+}
+
+class OllamaDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name == "ollama-linux-amd64.tar.zst" }
+        if (!asset) throw new RuntimeException("No ollama-linux-amd64.tar.zst found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/ollama/ollama/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "ollama"
+    }
+}
+
+class VllmDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://pypi.org/project/vllm/0.36.0/
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        println "https://pypi.org/project/vllm/${json.info.version}/"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://pypi.org/pypi/vllm/json"
+    }
+
+    @Override
+    String getName() {
+        return "vllm"
+    }
+}
+
 class BbCliDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2326,6 +2387,9 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new GhDriverExecute(), rulesRegister)
     fillWithRules(new GlabDriverExecute(), rulesRegister)
     fillWithRules(new HfDriverExecute(), rulesRegister)
+    fillWithRules(new LlamaDriverExecute(), rulesRegister)
+    fillWithRules(new OllamaDriverExecute(), rulesRegister)
+    fillWithRules(new VllmDriverExecute(), rulesRegister)
     fillWithRules(new BbCliDriverExecute(), rulesRegister)
     fillWithRules(new LFEDriverExecute(), rulesRegister)
     fillWithRules(new ZookeeperDriverExecute(), rulesRegister)

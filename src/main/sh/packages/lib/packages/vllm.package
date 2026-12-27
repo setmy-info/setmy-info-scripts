@@ -1,0 +1,19 @@
+VLLM_NAME=vllm
+VLLM_VERSION=0.36.0
+VLLM_DIR_NAME=${VLLM_NAME}-${VLLM_VERSION}
+
+# https://pypi.org/project/vllm/0.36.0/
+
+vllm_download_func() {
+    true
+}
+
+vllm_install_func() {
+    sudo rm -rf /opt/${VLLM_DIR_NAME}
+    sudo env PATH="${PATH}" python3 -m venv /opt/${VLLM_DIR_NAME}/venv
+    sudo /opt/${VLLM_DIR_NAME}/venv/bin/pip install --upgrade pip
+    sudo /opt/${VLLM_DIR_NAME}/venv/bin/pip install vllm==${VLLM_VERSION}
+    sudo mkdir -p /opt/${VLLM_DIR_NAME}/bin
+    sudo ln -sf ../venv/bin/vllm /opt/${VLLM_DIR_NAME}/bin/vllm
+    makeOptLink /opt/${VLLM_NAME} /opt/${VLLM_DIR_NAME}
+}

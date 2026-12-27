@@ -1,0 +1,21 @@
+LLAMA_NAME=llama
+LLAMA_VERSION=b13719
+LLAMA_DIR_NAME=${LLAMA_NAME}-${LLAMA_VERSION}
+LLAMA_INSTALL_URL=https://llama.app/install.sh
+LLAMA_DOWNLOAD_DIR=${HOME_PACKAGES_DIR}/${LLAMA_DIR_NAME}
+
+# https://llama.app/install.sh
+# https://github.com/ggml-org/llama.cpp/releases/tag/b13719
+
+llama_download_func() {
+    mkdir -p ${LLAMA_DOWNLOAD_DIR}
+    rm -f ${LLAMA_DOWNLOAD_DIR}/install.sh
+    smi-download ${LLAMA_INSTALL_URL} ${LLAMA_DOWNLOAD_DIR}/install.sh
+    env HOME=${LLAMA_DOWNLOAD_DIR} LLAMA_VERSION=${LLAMA_VERSION} SKIP_INSTALL=1 sh ${LLAMA_DOWNLOAD_DIR}/install.sh
+}
+
+llama_install_func() {
+    sudo mkdir -p /opt/${LLAMA_DIR_NAME}/bin
+    sudo install -m 755 ${LLAMA_DOWNLOAD_DIR}/.llama-app/llama /opt/${LLAMA_DIR_NAME}/bin/llama
+    makeOptLink /opt/${LLAMA_NAME} /opt/${LLAMA_DIR_NAME}
+}

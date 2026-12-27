@@ -37,6 +37,12 @@ glab --version
 echo ######################
 hf version
 echo ######################
+llama version
+echo ######################
+ollama --version
+echo ######################
+vllm --version
+echo ######################
 sbcl --version
 echo ######################
 bazel version

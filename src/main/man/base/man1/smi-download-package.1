@@ -454,6 +454,56 @@ and
 .B --exclude-skill
 it changes no shell file and installs no skill for AI agents.
 .TP
+.B llama
+llama.cpp, the
+.B llama
+command of llama.app, by its official installer: the download fetches the unversioned latest
+https://llama.app/install.sh into
+.I llama-VERSION
+and runs it with
+.B HOME
+set to that directory,
+.B LLAMA_VERSION
+set to the build of the package and
+.BR SKIP_INSTALL=1 ,
+so it probes CUDA, ROCm, Vulkan and the CPU of the downloading machine and downloads the matching binary into
+.I .llama-app
+there, without touching the real home directory. The install copies it to
+.IR /opt/llama-VERSION/bin ,
+.I /opt/llama
+being a link to it.
+.TP
+.B ollama
+Ollama, from the release tar.zst of GitHub for linux-amd64, the archive the official install.sh of ollama.com
+unpacks to
+.IR /usr/local ;
+unpacked to
+.IR /opt/ollama-VERSION ,
+with
+.I bin/ollama
+and its libraries in
+.IR lib/ollama ,
+.I /opt/ollama
+being a link to it. Unlike install.sh it makes no ollama user, no systemd service and installs no GPU
+driver; run
+.B ollama serve
+yourself, as a service of your own or in a container. Needs tar with zstd.
+.TP
+.B vllm
+vLLM, by pip as its documentation installs it: the venv
+.I /opt/vllm-VERSION/venv
+of the
+.B python3
+on the PATH, 3.11 to 3.14, with
+.BI vllm== VERSION
+and its CUDA PyTorch, several GiB, and the link
+.I /opt/vllm-VERSION/bin/vllm
+to its command, so only
+.B vllm
+gets on the PATH;
+.I /opt/vllm
+is a link to it. The download does nothing.
+.TP
 .B bb-cli
 Bitbucket CLI, the
 .B bb

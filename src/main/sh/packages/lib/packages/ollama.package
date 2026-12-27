@@ -1,0 +1,19 @@
+OLLAMA_NAME=ollama
+OLLAMA_VERSION=0.40.26
+OLLAMA_DIR_NAME=${OLLAMA_NAME}-${OLLAMA_VERSION}
+OLLAMA_TAR_ZST_FILE_NAME=${OLLAMA_NAME}-linux-amd64-${OLLAMA_VERSION}.tar.zst
+OLLAMA_TAR_ZST_FILE_URL=https://github.com/ollama/ollama/releases/download/v${OLLAMA_VERSION}/${OLLAMA_NAME}-linux-amd64.tar.zst
+
+# https://ollama.com/install.sh
+# https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst
+
+ollama_download_func() {
+    smi-download ${OLLAMA_TAR_ZST_FILE_URL} ${HOME_PACKAGES_DIR}/${OLLAMA_TAR_ZST_FILE_NAME}
+}
+
+ollama_install_func() {
+    sudo rm -rf /opt/${OLLAMA_DIR_NAME}
+    sudo mkdir -p /opt/${OLLAMA_DIR_NAME}
+    sudo tar --zstd -xf ${HOME_PACKAGES_DIR}/${OLLAMA_TAR_ZST_FILE_NAME} -C /opt/${OLLAMA_DIR_NAME}
+    makeOptLink /opt/${OLLAMA_NAME} /opt/${OLLAMA_DIR_NAME}
+}

@@ -45,12 +45,12 @@ zpool status tank   # confirm no warnings remain
 The root dataset `tank` is mounted at `/mnt/gintra`. Child datasets inherit that
 mount point and extend the path with their dataset name.
 
-| Dataset                         | Mount point                            | Notes             |
-|---------------------------------|----------------------------------------|-------------------|
-| `tank`                          | `/mnt/gintra`                          | pool root         |
-| `tank/organizations`            | `/mnt/gintra/organizations`            | structural        |
-| `tank/organizations/<cc>`       | `/mnt/gintra/organizations/<cc>`       | structural        |
-| `tank/organizations/<cc>/<org>` | `/mnt/gintra/organizations/<cc>/<org>` | holds actual data |
+| Dataset                                             | Mount point                                                | Notes                                    |
+|-----------------------------------------------------|------------------------------------------------------------|------------------------------------------|
+| `tank`                                              | `/mnt/gintra`                                              | pool root                                |
+| `tank/organizations`                                | `/mnt/gintra/organizations`                                | structural                               |
+| `tank/organizations/<cc>`                           | `/mnt/gintra/organizations/<cc>`                           | structural                               |
+| `tank/organizations/<cc>/<org>`                     | `/mnt/gintra/organizations/<cc>/<org>`                     | holds actual data                        |
 | `tank/organizations/<cc>/<org>/operations/packages` | `/mnt/gintra/organizations/<cc>/<org>/operations/packages` | per-org pkg cache (optional sub-dataset) |
 
 All datasets share the same pool quota so AVAIL is the same for every level.
@@ -88,10 +88,9 @@ tank
                 └── workflows/
 ```
 
-Within each org dataset the directory layout separates long-lived configuration
-(`development/`) from runtime workloads (`operations/`). This is a plain
-directory convention inside a single ZFS dataset, not separate child datasets
-(unless explicitly created as such).
+Within each org dataset the directory layout separates long-lived configuration (`development/`) from runtime workloads
+(`operations/`). This is a plain
+directory convention inside a single ZFS dataset, not separate child datasets (unless explicitly created as such).
 
 This mirrors the path convention used by `smi-organization-location`:
 
@@ -114,8 +113,8 @@ The scripts distinguish two separate root paths for gintra data.
 Returned by `smi-gintra-location`. This is the **software-facing** root that all
 `smi-*` helper scripts use when building sub-paths (organizations, persons, …).
 
-The path is intentionally designed to follow the
-**Linux Filesystem Hierarchy Standard (FHS)**. The FHS mandates that add-on
+The path is intentionally designed to follow the **Linux Filesystem Hierarchy Standard (FHS)**. The FHS mandates that
+add-on
 software installed under `/opt/<provider>` must store its variable runtime data
 under `/var/opt/<provider>`. Since the setmy.info toolchain installs to
 `/opt/setmy.info`, its variable data belongs in `/var/opt/setmy.info`. The
@@ -574,8 +573,8 @@ Status: **DRAFT / PLANNING**
 
 ### Overview
 
-Each organisation has its own ZFS dataset. Argo Workflows receives country code
-(`cc`) and org short name (`org`) as workflow parameters and uses them to
+Each organisation has its own ZFS dataset. Argo Workflows receives country code (`cc`) and org short name (`org`) as
+workflow parameters and uses them to
 construct PVC names and mount paths. Pods see only their own organisation's
 data. For workflow-level isolation, a UUID-based subdirectory is created inside
 the org dataset and mounted as the pod's private workspace — parallel workflow
@@ -776,7 +775,8 @@ container:
 
 Inside the container:
 
-- `smi-workflow-workspace-location` reads `$SMI_WORKSPACE` → `/mnt/gintra/organizations/<cc>/<org>/operations/workflows/<uuid>`
+- `smi-workflow-workspace-location` reads `$SMI_WORKSPACE` →
+  `/mnt/gintra/organizations/<cc>/<org>/operations/workflows/<uuid>`
 - The container cannot access any sibling UUID directory (K8s subPath enforcement)
 - `smi-organization-location` is NOT available in this pattern (org root not mounted)
 
@@ -927,15 +927,15 @@ templates:
 
 #### New scripts
 
-| Script                               | Purpose                                                                                                                  |
-|--------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| `smi-k8s-pvc-name <cc> <org>`        | Outputs PVC name `gintra-pvc-<cc>-<org>` for use in templates                                                            |
-| `smi-k8s-org-pv-create <cc> <org>`   | Generates and applies PV manifest for the org dataset                                                                    |
-| `smi-k8s-org-pvc-create <cc> <org>`  | Generates and applies PVC manifest bound to the org PV                                                                   |
-| `smi-k8s-org-provision <cc> <org>`   | Full setup: ZFS dataset + PV + PVC in one call                                                                           |
-| `smi-zfs-org-create <cc> <org>`      | Creates ZFS dataset `tank/organizations/<cc>/<org>` if not yet existing                                                  |
-| `smi-workflow-workspace-location`    | Returns `$(smi-organization-location <cc> <org>)/operations/workflows/<uuid>`, or `$SMI_WORKSPACE` if set (UUID-only mount pattern) |
-| `smi-workflow-ai-workspace-location` | Returns `$(smi-organization-location <cc> <org>)/operations/ai/<uuid>`, or `$SMI_AI_WORKSPACE` if set                               |
+| Script                                    | Purpose                                                                                                                                                     |
+|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `smi-k8s-pvc-name <cc> <org>`             | Outputs PVC name `gintra-pvc-<cc>-<org>` for use in templates                                                                                               |
+| `smi-k8s-org-pv-create <cc> <org>`        | Generates and applies PV manifest for the org dataset                                                                                                       |
+| `smi-k8s-org-pvc-create <cc> <org>`       | Generates and applies PVC manifest bound to the org PV                                                                                                      |
+| `smi-k8s-org-provision <cc> <org>`        | Full setup: ZFS dataset + PV + PVC in one call                                                                                                              |
+| `smi-zfs-org-create <cc> <org>`           | Creates ZFS dataset `tank/organizations/<cc>/<org>` if not yet existing                                                                                     |
+| `smi-workflow-workspace-location`         | Returns `$(smi-organization-location <cc> <org>)/operations/workflows/<uuid>`, or `$SMI_WORKSPACE` if set (UUID-only mount pattern)                         |
+| `smi-workflow-ai-workspace-location`      | Returns `$(smi-organization-location <cc> <org>)/operations/ai/<uuid>`, or `$SMI_AI_WORKSPACE` if set                                                       |
 | `smi-packages-shared-location <cc> <org>` | Returns `$(smi-organization-location <cc> <org>)/operations/packages` (or `$SMI_SHARED_PACKAGES_DIR`); used to set `SMI_HOME_PACKAGES_DIR` in pod templates |
 | `smi-k8s-packages-provision <cc> <org>`   | One-time per-org setup: creates `operations/packages` directory (or ZFS sub-dataset) + PV + PVC for the org's package cache                                 |
 
@@ -1361,14 +1361,14 @@ referencing `gintra-pvc-<cc>-<org>` will work.
 Pods should receive these environment variables so that scripts and application
 code can identify their execution context without hard-coding values:
 
-| Variable                | Value                                                   | Source                     |
-|-------------------------|---------------------------------------------------------|----------------------------|
-| `SMI_CC`                | country code                                            | Argo input parameter       |
-| `SMI_ORG`               | organisation short name                                 | Argo input parameter       |
-| `SMI_WF_UUID`           | workflow UID                                            | `{{workflow.uid}}`         |
-| `SMI_WORKSPACE`         | `/mnt/gintra/organizations/<cc>/<org>/operations/workflows/<uuid>` | set in pattern 2 pods      |
-| `SMI_AI_WORKSPACE`      | `/mnt/gintra/organizations/<cc>/<org>/operations/ai/<uuid>`        | set in pattern 3 pods      |
-| `SMI_HOME_PACKAGES_DIR` | `/mnt/gintra/organizations/<cc>/<org>/operations/packages`                                  | set when using org pkg cache |
+| Variable                | Value                                                              | Source                       |
+|-------------------------|--------------------------------------------------------------------|------------------------------|
+| `SMI_CC`                | country code                                                       | Argo input parameter         |
+| `SMI_ORG`               | organisation short name                                            | Argo input parameter         |
+| `SMI_WF_UUID`           | workflow UID                                                       | `{{workflow.uid}}`           |
+| `SMI_WORKSPACE`         | `/mnt/gintra/organizations/<cc>/<org>/operations/workflows/<uuid>` | set in pattern 2 pods        |
+| `SMI_AI_WORKSPACE`      | `/mnt/gintra/organizations/<cc>/<org>/operations/ai/<uuid>`        | set in pattern 3 pods        |
+| `SMI_HOME_PACKAGES_DIR` | `/mnt/gintra/organizations/<cc>/<org>/operations/packages`         | set when using org pkg cache |
 
 `smi-workflow-workspace-location` and `smi-workflow-ai-workspace-location`
 read `$SMI_WORKSPACE` / `$SMI_AI_WORKSPACE` so the mount path can be

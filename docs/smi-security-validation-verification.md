@@ -10,6 +10,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 ## V&V
 
 ### Path traversal
+
 - [x] `/../workingdir/x` → 404
 - [x] `/a/../b` → 404
 - [x] `/%2e%2e/x` → 404
@@ -24,18 +25,22 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] Unicode dot lookalikes `/․․/` → 404 or index, never traversal
 
 ### Hidden and sensitive files
+
 - [x] `/.env` → 404
 - [x] `/%2eenv` → 404
 - [x] `/assets/.hidden` → 404
 - [ ] `/.git/HEAD` → 404
 - [ ] `/.htaccess` → 404
 - [ ] `/.well-known/x` → 404 (confirm this is wanted; ACME challenges are the proxy's job)
-- [ ] `/index.html.bak`, `/main.js.map` → 200 (served, by design: everything in www is public; the deploy must not put them there)
+- [ ] `/index.html.bak`, `/main.js.map` → 200 (served, by design: everything in www is public; the deploy must not put
+  them there)
 
 ### File system objects
+
 - [x] symlink inside www → server refuses to start
 - [x] FIFO inside www → server refuses to start
-- [ ] hard link inside www to a file outside → served (known, only root can create; decide if `-links +1` refusal is wanted)
+- [ ] hard link inside www to a file outside → served (known, only root can create; decide if `-links +1` refusal is
+  wanted)
 - [ ] directory request `/assets/` → index.html, never a listing
 - [ ] directory without index `/subdir/` → index.html, never a listing
 - [ ] file with no read permission for `microservice` → 404 or 500, never a hang
@@ -43,6 +48,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] file deleted while server running → index.html fallback, no crash
 
 ### Control and non-printable characters
+
 - [x] `/a%01b` → 404
 - [x] `/a%00b` → 400 or 404
 - [x] `/a%7fb` → 404
@@ -52,6 +58,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [x] `/a%20b.txt` (space, legit) → 200
 
 ### Size and depth limits
+
 - [x] path > 2048 bytes → 404
 - [x] depth > 16 segments → 404
 - [ ] request line > 10000 bytes → 4xx, connection closed
@@ -62,6 +69,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] slowloris: open connection, send one byte per 10 s → closed by read timeout
 
 ### HTTP methods
+
 - [x] GET → 200
 - [x] HEAD → 200, zero body, logged as HEAD
 - [x] HEAD on SPA route → 200
@@ -72,6 +80,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] `Expect: 100-continue` with POST → 405, no 100 sent
 
 ### Protocol surface
+
 - [x] HTTP/2 prior knowledge or h2c upgrade → stays HTTP/1.1
 - [x] WebSocket upgrade → 200 normal response, never 101
 - [ ] HTTP/1.0 request → served
@@ -86,6 +95,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] `Accept-Encoding: gzip` → identity served, never a precompressed file from disk unless intended
 
 ### Response headers
+
 - [x] `x-content-type-options: nosniff` on every response
 - [x] no `server` header
 - [ ] no `x-powered-by`
@@ -95,6 +105,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] 500 body is empty, no stack trace
 
 ### Logging
+
 - [x] every request produces one combined-format line on stdout
 - [x] `X-Forwarded-For: a, b` → logged client is `b` (last, proxy appended)
 - [x] `"` in user-agent → replaced by `?`
@@ -110,6 +121,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] log survives stdout being a pipe that blocks briefly
 
 ### Shell script, arguments
+
 - [x] name with space → invalid name
 - [x] name with `*` → invalid name
 - [x] name with `$HOME` → invalid name
@@ -123,6 +135,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] port < 1024 → bind fails cleanly as microservice, clear error
 
 ### Shell script, privileges and file system
+
 - [x] not root → refuses
 - [x] `microservice` user missing → refuses
 - [x] `www` missing → refuses
@@ -141,12 +154,14 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] `www` is itself a symlink → decide: refuse
 
 ### Dependency cache
+
 - [ ] `workingdir/mix-install` is writable by microservice → known weakness, persistence after compromise
 - [ ] first start without network → clear error, not a hang
 - [ ] second start without network → works from cache
 - [ ] tampered `.beam` in cache → currently loaded; test to confirm, then decide on root-owned cache
 
 ### Bind and reachability
+
 - [x] listens on 127.0.0.1 only (`ss -ltnp`)
 - [ ] not reachable from another host on the LAN
 - [ ] inside Docker with proxy in another container → unreachable; needs bind-address option
@@ -154,6 +169,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] IPv6 `::1` → not listening (decide if wanted)
 
 ### Behind the proxy
+
 - [ ] proxy sets `X-Forwarded-For` by appending → verify with real nginx `proxy_add_x_forwarded_for`
 - [ ] proxy strips client-sent `X-Forwarded-For` or appends → document required config
 - [ ] proxy adds `X-Frame-Options`, CSP, HSTS → confirm these are the proxy's, not missing
@@ -161,6 +177,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] proxy timeout shorter than Bandit read timeout → confirm
 
 ### Denial of service
+
 - [ ] 10000 requests/s for `/index.html` → serves, bounded CPU
 - [ ] 10000 requests/s for a 404 path → serves, bounded CPU
 - [ ] 10000 requests/s for a 2048-byte path → guard rejects cheaply, no file system access
@@ -168,6 +185,7 @@ request or one shell invocation with an expected result. `[ ]` = not yet tested.
 - [ ] 10000 files in one directory → lookup still fast
 
 ### Regression on every change
+
 - [ ] all `[x]` above re-run
 - [ ] `sh -n` on the shell script
 - [ ] man page renders without warnings

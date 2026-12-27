@@ -1,0 +1,10 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+for FILE in "$(smi-organization-location ${1:-${SMI_CC:-ee}} ${2:-${SMI_ORG:-has}})/development/configuration/smi-hf-allowlist.conf" \
+    "$(smi-home-location)/etc/smi-hf-allowlist.conf" "$(smi-lib-location)/smi-hf-allowlist.conf"; do
+    [ ! -f "${FILE}" ] || { echo "${FILE}"; exit 0; }
+done
+
+exit 1

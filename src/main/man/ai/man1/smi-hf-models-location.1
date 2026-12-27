@@ -1,0 +1,59 @@
+.TH smi-hf-models-location "1" "December 2026" "SMI Toolset" "SMI AI Command"
+.SH NAME
+smi-hf-models-location, smi-hf-model-location, smi-hf-allowlist-location \- locations of the Hugging Face models and allowlist of an organization
+.SH SYNOPSIS
+.B smi-hf-models-location
+.RI [ CC
+.RI [ ORG ]]
+.br
+.B smi-hf-model-location
+.I OWNER/MODEL
+.RI [ CC
+.RI [ ORG ]]
+.br
+.B smi-hf-allowlist-location
+.RI [ CC
+.RI [ ORG ]]
+.SH DESCRIPTION
+.B smi-hf-models-location
+prints
+.IR $(smi-organization-location CC ORG)/operations/models/huggingface ,
+the models directory of the organization in its dataset.
+.PP
+.B smi-hf-model-location
+prints the directory of one model in it,
+.IR .../huggingface/OWNER/MODEL ,
+where
+.BR smi-hf-dl (1)
+downloads it.
+.PP
+.B smi-hf-allowlist-location
+prints the first
+.I smi-hf-allowlist.conf
+of the organization, in
+.IR $(smi-organization-location CC ORG)/development/configuration ,
+of the home directory, in
+.IR $(smi-home-location)/etc ,
+and of the toolset, in
+.IR $(smi-lib-location) ,
+and exits 1 when there is none.
+.PP
+CC defaults to
+.B SMI_CC
+or
+.BR ee ,
+ORG to
+.B SMI_ORG
+or
+.BR has .
+.SH EXAMPLES
+.nf
+smi-hf-models-location
+smi-hf-model-location Qwen/Qwen2.5-7B-Instruct fi acme
+cp "$(smi-hf-allowlist-location)" "$(smi-organization-location ee has)/development/configuration/"
+.fi
+.SH SEE ALSO
+.BR smi-hf-dl (1),
+.BR smi-organization-location (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

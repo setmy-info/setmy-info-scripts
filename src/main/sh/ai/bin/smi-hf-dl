@@ -1,0 +1,35 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -eu
+BACKEND=${SMI_HF_DL_BACKEND:-curl}
+CHOSEN=
+case "${1:-}" in curl | hf) BACKEND=${1}; CHOSEN=${1}; shift ;; esac
+N=$#
+while [ "${N}" -gt 0 ]; do
+    ARG=${1}
+    shift
+    N=$((N - 1))
+    case "${ARG}" in
+        -b | --backend)
+            [ "${N}" -gt 0 ] || { echo "[FAIL] ${ARG} needs a value" >&2; exit 2; }
+            VALUE=${1}
+            shift
+            N=$((N - 1)) ;;
+        --backend=*) VALUE=${ARG#*=} ;;
+        -r | --repo | -d | --dest | -t | --type | -m | --match | -s | --min-gb | -a | --allowlist | -c | --cc | -o | --org | --rev)
+            set -- "$@" "${ARG}"
+            if [ "${N}" -gt 0 ]; then set -- "$@" "${1}"; shift; N=$((N - 1)); fi
+            continue ;;
+        *) set -- "$@" "${ARG}"; continue ;;
+    esac
+    case "${VALUE}" in curl | hf) ;; *) echo "[FAIL] Not a backend curl or hf: ${VALUE}" >&2; exit 2 ;; esac
+    [ -z "${CHOSEN}" ] || [ "${CHOSEN}" = "${VALUE}" ] || { echo "[FAIL] Two backends: ${CHOSEN} and ${VALUE}" >&2; exit 2; }
+    BACKEND=${VALUE}
+    CHOSEN=${VALUE}
+done
+DIR=$(cd "$(dirname "${0}")" && pwd)
+[ ! -x "${DIR}/smi-hf-dl-${BACKEND}" ] || exec "${DIR}/smi-hf-dl-${BACKEND}" "$@"
+command -v "smi-hf-dl-${BACKEND}" > /dev/null 2>&1 || { echo "[FAIL] Missing command: smi-hf-dl-${BACKEND}" >&2; exit 1; }
+exec "smi-hf-dl-${BACKEND}" "$@"

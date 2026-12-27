@@ -1,0 +1,14 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -eu
+SMI_HF_BACKEND=curl
+SMI_HF_DIR=$(cd "$(dirname "${0}")" && pwd)
+PATH="${SMI_HF_DIR}:${PATH}"
+if [ -f "${SMI_HF_DIR}/../lib/smi-hf-common.sh" ]; then
+    . "${SMI_HF_DIR}/../lib/smi-hf-common.sh"
+else
+    . "$(smi-include smi-hf-common.sh)"
+fi
+hf_main "$@"

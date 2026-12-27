@@ -1,0 +1,387 @@
+.TH smi-hf-dl "1" "December 2026" "SMI Toolset" "SMI AI Command"
+.SH NAME
+smi-hf-dl, smi-hf-dl-curl, smi-hf-dl-hf \- download allowlisted SLMs and LLMs from Hugging Face into the models dataset of an organization
+.SH SYNOPSIS
+.B smi-hf-dl
+.RB [ curl | hf ]
+.RB [ \-b
+.BR curl | hf ]
+.B \-r
+.I OWNER/MODEL
+.RB [ \-d
+.IR DIR ]
+.RB [ \-t
+.BR safetensors | gguf | all ]
+.RB [ \-m
+.IR REGEX ]
+.RB [ \-s
+.IR MIN_GB ]
+.RB [ \-a
+.IR ALLOWLIST ]
+.RB [ \-c
+.IR CC ]
+.RB [ \-o
+.IR ORG ]
+.RB [ \-\-rev
+.IR REVISION ]
+.RB [ \-\-dry\-run ]
+.RB [ \-\-allow\-bin ]
+.RB [ \-\-strict\-org | \-\-no\-strict\-org ]
+.RB [ \-\-strict\-config ]
+.RB [ \-\-no\-verify ]
+.RB [ \-h ]
+.br
+.B smi-hf-dl-curl
+.RI [ OPTION ...]
+.br
+.B smi-hf-dl-hf
+.RI [ OPTION ...]
+.SH DESCRIPTION
+.B smi-hf-dl
+is the main command, like git: it picks the backend from its first argument
+.B curl
+or
+.BR hf ,
+or from
+.BR \-b ,
+or from
+.BR SMI_HF_DL_BACKEND ,
+default
+.BR curl ,
+and runs
+.B smi-hf-dl-curl
+or
+.B smi-hf-dl-hf
+with all the other arguments unchanged, looking first next to itself and then on the PATH.
+.PP
+Both backends share
+.I smi-hf-common.sh
+of the library directory and do the same steps; only the transfer differs.
+.IP 1. 3
+The allowlist decides whether
+.I OWNER/MODEL
+may be downloaded at all, and how much of it (TRUST).
+.IP 2. 3
+The revision is resolved to its commit through
+.IR https://huggingface.co/api/models/OWNER/MODEL/revision/REVISION ,
+and every later request uses the commit, so a branch that moves during the download cannot mix files.
+A revision that is not a commit id gets a warning with the commit to pin.
+.IP 3. 3
+The file list of the commit, with sizes, SHA-256 of the LFS files and git blob ids of the others, comes from the tree API.
+Each file is selected, skipped or blocked (FILES).
+.IP 4. 3
+The free space of the target file system, by
+.BR "df \-Pk" ,
+must hold what is still missing and leave
+.I MIN_GB
+GiB free.
+.IP 5. 3
+The files are downloaded into
+.IR DIR/OWNER/MODEL .
+.B curl
+writes each file to
+.IR FILE.part ,
+resumes it with
+.BR "\-C \-" ,
+checks it and renames it into place; a file that is there and checks out is skipped.
+.B hf
+runs
+.B hf download OWNER/MODEL FILE ... \-\-revision COMMIT \-\-local\-dir
+.I DIR/OWNER/MODEL
+with exactly the selected files, by
+.B hf
+or else
+.BR huggingface-cli ,
+and the files are checked afterwards.
+.IP 6. 3
+Each file is checked by its size and its SHA-256 from the tree API, or for a small file by its git blob id with
+.BR sha1sum .
+A file that does not match is removed and the command exits 7.
+.I SHA256SUMS
+and
+.I checksums.txt
+of the repository, when present, are downloaded too and the files they list are checked against them.
+.IP 7. 3
+.I config.json
+asking for remote code,
+.B auto_map
+or
+.BR trust_remote_code ,
+gets a warning; for a community or unlisted model, and with
+.BR \-\-strict\-config ,
+it fails with exit 8.
+No code file is downloaded in any case.
+.IP 8. 3
+.I SMI_MANIFEST.sha256
+(for
+.BR "sha256sum \-c" )
+and
+.I SMI_PROVENANCE.txt
+are written: repository, revision, pin, commit, backend, allowlist file, line, rule and trust level, organization, type, verification, remote code and the UTC time.
+.PP
+The model directory is printed on standard output; the log goes to standard error with the prefixes
+.BR [INFO] ,
+.BR [OK] ,
+.BR [SKIP] ,
+.BR [BLOCK] ,
+.B [WARN]
+and
+.BR [FAIL] .
+.SH OPTIONS
+Options of a value take it as the next argument or as
+.BR \-\-option=value .
+.TP
+.BR \-b ", " \-\-backend " " curl | hf
+The backend, instead of the first argument.
+.TP
+.BR \-r ", " \-\-repo " " \fIOWNER/MODEL\fR
+The model repository, required.
+.TP
+.BR \-d ", " \-\-dest " " \fIDIR\fR
+The models directory; the model goes into
+.IR DIR/OWNER/MODEL .
+Default
+.BR "smi-hf-models-location CC ORG" .
+.TP
+.BR \-t ", " \-\-type " " safetensors | gguf | all
+The weight files: default
+.BR safetensors ,
+.B gguf
+or both.
+.TP
+.BR \-m ", " \-\-match " " \fIREGEX\fR
+Only weight files whose path matches the extended regular expression, for example a quantization
+.BR Q4_K_M ;
+metadata files are not filtered.
+.TP
+.BR \-s ", " \-\-min\-gb " " \fIMIN_GB\fR
+GiB that must stay free after the download, default 20.
+.TP
+.BR \-a ", " \-\-allowlist " " \fIALLOWLIST\fR
+The allowlist file; default
+.BR "smi-hf-allowlist-location CC ORG" .
+.TP
+.BR \-c ", " \-\-cc " " \fICC\fR
+The country code of the organization, default
+.B SMI_CC
+or
+.BR ee .
+.TP
+.BR \-o ", " \-\-org " " \fIORG\fR
+The short name of the organization, default
+.B SMI_ORG
+or
+.BR has .
+CC and ORG choose the models dataset and the allowlist, so by default the toolset downloads for ee/has.
+.TP
+.BI \-\-rev " REVISION"
+A branch, tag or commit, default the first pinned commit of the repo rule, or else
+.BR main .
+.TP
+.B \-\-dry\-run
+Check the allowlist, the files and the space, print what would be downloaded and download nothing.
+.TP
+.B \-\-allow\-bin
+Allow
+.I .bin
+weight files for org and repo rules.
+They may be pickles, which run code when loaded; never for community or unlisted models.
+.TP
+.B \-\-strict\-org
+A repository not in the allowlist fails with exit 3 and the lines to add; the default.
+.TP
+.B \-\-no\-strict\-org
+The trust override: a repository not in the allowlist is downloaded once as
+.BR unlisted ,
+with the restrictions of a community-org, and a warning; the provenance says so.
+Denies still win.
+.TP
+.B \-\-strict\-config
+Remote code in
+.I config.json
+fails even for org and repo rules.
+.TP
+.B \-\-no\-verify
+Skip the checksums and the config check, only sizes are compared; a loud warning, and the provenance says so.
+.TP
+.BR \-h ", " \-\-help
+The usage.
+.SH TRUST
+The allowlist has one rule per line,
+.I RULE_TYPE PATTERN TRUST_LEVEL
+.RB [ any | \fICOMMIT\fR [, \fICOMMIT\fR ...]]
+.RI [ NOTES ],
+with
+.B #
+comments.
+Names are compared without case.
+.TP
+.BI org " OWNER"
+An official publisher: weights, metadata,
+.I .bin
+with
+.BR \-\-allow\-bin ,
+remote code config with a warning.
+.TP
+.BI community-org " OWNER"
+A quantizer or other community publisher:
+.IR .safetensors ,
+.I .gguf
+and metadata only, and no remote code config.
+.TP
+.BI repo " OWNER/MODEL"
+One repository, like org; it wins over an org rule of its owner.
+Only a repo rule may pin commits.
+.TP
+.BI deny-org " OWNER" "\fR, \fPdeny-repo" " OWNER/MODEL"
+Never; denies win over every other rule, and so does a TRUST_LEVEL
+.BR blocked .
+.SS Pinning
+A repo rule without commits, or with
+.BR any ,
+allows every revision: the download warns that the repository is not pinned and prints the line that pins the commit it got.
+A repo rule with commit ids, 40 hexadecimal digits separated by commas, allows only them:
+without
+.B \-\-rev
+the first commit is downloaded, and a
+.B \-\-rev
+that resolves to another commit fails with exit 3.
+A malformed commit, or a commit on another rule type, makes the allowlist invalid.
+So a model starts unpinned, is reviewed, and is then pinned to the reviewed commit; to move on, review the new commit and put it first, keeping the old one while it is still in use.
+.PP
+.nf
+repo    Qwen/Qwen2.5-0.5B-Instruct    reviewed    any    not reviewed yet
+repo    Qwen/Qwen2.5-0.5B-Instruct    reviewed    7ae557604adf67be50417f59c2c2f167def9a775    reviewed
+.fi
+.PP
+The allowlist is the first file of
+.IP
+.I $(smi-organization-location CC ORG)/development/configuration/smi-hf-allowlist.conf
+.br
+.I $(smi-home-location)/etc/smi-hf-allowlist.conf
+.br
+.I $(smi-lib-location)/smi-hf-allowlist.conf
+.PP
+as printed by
+.BR smi-hf-allowlist-location ,
+so each organization keeps its own in its dataset, a user may have one, and the toolset ships one.
+.SH FILES
+Weight files:
+.IR *.safetensors ,
+.IR *.safetensors.index.json ,
+.IR *.gguf ,
+and
+.I *.bin
+with
+.BR \-\-allow\-bin .
+Metadata files:
+.IR config.json ,
+.IR tokenizer.json ,
+.IR tokenizer_config.json ,
+.IR generation_config.json ,
+.IR special_tokens_map.json ,
+.IR vocab.json ,
+.IR merges.txt ,
+.IR tokenizer.model ,
+.I LICENSE
+and
+.IR README.md .
+Blocked always, as code, pickles or archives:
+.I .py .sh .bash .zsh .ps1 .bat .cmd .exe .dll .so .dylib .pkl .pickle .pt .pth .ckpt .joblib .npy .zip .tar .gz .tgz .7z
+.IR .rar .
+Everything else is skipped, and so are paths of other characters than letters, digits and
+.BR ._+=/\- .
+A path with
+.B ..
+or
+.B .
+components fails with exit 8, and so does a symbolic link in the target.
+Files get mode 644, never execute bits.
+.SH SECURITY
+Requests go to HTTPS only, with
+.BR "\-\-proto =https" ,
+and every redirect is checked before it is followed: only
+.BR huggingface.co ,
+.BR hf.co ,
+.B *.huggingface.co
+and
+.BR *.hf.co .
+.B HF_TOKEN
+reaches curl on standard input through
+.BR "\-K \-" ,
+never on the command line, and only for
+.IR https://huggingface.co ,
+not for the CDN the file redirects lead to.
+.B hf
+runs with
+.BR HF_HUB_DISABLE_TELEMETRY=1 ,
+and an
+.B HF_ENDPOINT
+other than
+.I https://huggingface.co
+fails.
+There is no other telemetry.
+.SH ENVIRONMENT
+.TP
+.B SMI_HF_DL_BACKEND
+The default backend.
+.TP
+.BR SMI_CC ", " SMI_ORG
+The default organization.
+.TP
+.B HF_TOKEN
+The token of gated and private repositories.
+.TP
+.B SMI_HF_JSON
+.B awk
+parses the API answers with awk even when
+.B jq
+is installed.
+.SH EXIT STATUS
+.TP
+.B 0
+Downloaded, or the dry run passed.
+.TP
+.B 1
+A command is missing: curl, awk, grep, sed, sha256sum, df, mktemp and the like, or hf for the hf backend.
+.TP
+.B 2
+Wrong arguments, or no weight file selected.
+.TP
+.B 3
+Policy: denied, not in the allowlist, no allowlist, or a host outside Hugging Face.
+.TP
+.B 4
+Not enough disk space.
+.TP
+.B 5
+Network, HTTP or backend failure; a
+.I .part
+file stays for the next run.
+.TP
+.B 6
+Metadata missing or not readable.
+.TP
+.B 7
+Checksum mismatch.
+.TP
+.B 8
+Security: path traversal, a symbolic link in the target, or remote code config where it is not allowed.
+.SH EXAMPLES
+.nf
+smi-hf-dl curl -r Qwen/Qwen2.5-7B-Instruct -d /mnt/models -t safetensors
+smi-hf-dl hf -r bartowski/Llama-3.2-3B-Instruct-GGUF -d /mnt/models -t gguf -m 'Q4_K_M'
+smi-hf-dl -r Qwen/Qwen2.5-0.5B-Instruct --rev 7ae557604adf67be50417f59c2c2f167def9a775 --dry-run
+smi-hf-dl -c fi -o acme -r mistralai/Mistral-7B-Instruct-v0.3
+(cd "$(smi-hf-model-location Qwen/Qwen2.5-7B-Instruct)" && sha256sum -c SMI_MANIFEST.sha256)
+.fi
+.SH TESTS
+.I src/main/sh/qa/test-smi-hf-dl.sh
+of the source tree tests the dispatcher, the allowlist, the file rules, traversal, space, checksums, redirects, the token and both backends with stand-ins of curl and hf, without the network.
+.SH SEE ALSO
+.BR smi-hf-models-location (1),
+.BR smi-organization-location (1),
+.BR smi-zfs-org-create (1),
+.BR hf (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

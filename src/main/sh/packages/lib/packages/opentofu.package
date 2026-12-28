@@ -1,14 +1,24 @@
 OPENTOFU_NAME=opentofu
+OPENTOFU_VERSION=1.13.13
+OPENTOFU_DIR_NAME=${OPENTOFU_NAME}-${OPENTOFU_VERSION}
 OPENTOFU_INSTALL_SCRIPT_NAME=install-${OPENTOFU_NAME}.sh
 OPENTOFU_INSTALL_SCRIPT_URL=https://get.opentofu.org/${OPENTOFU_INSTALL_SCRIPT_NAME}
 
 # https://get.opentofu.org/install-opentofu.sh
+# https://github.com/opentofu/opentofu/releases/tag/v1.13.13
 
 opentofu_download_func() {
+    rm -f ${HOME_PACKAGES_DIR}/${OPENTOFU_INSTALL_SCRIPT_NAME}
     smi-download ${OPENTOFU_INSTALL_SCRIPT_URL} ${HOME_PACKAGES_DIR}/${OPENTOFU_INSTALL_SCRIPT_NAME}
-    chmod +x ${HOME_PACKAGES_DIR}/${OPENTOFU_INSTALL_SCRIPT_NAME}
 }
 
 opentofu_install_func() {
-    ${HOME_PACKAGES_DIR}/${OPENTOFU_INSTALL_SCRIPT_NAME} --install-method standalone
+    if [ -d /opt/${OPENTOFU_NAME} ] && [ ! -L /opt/${OPENTOFU_NAME} ]; then
+        echo "/opt/${OPENTOFU_NAME} is the directory of an older install, remove it first: sudo rm -r /opt/${OPENTOFU_NAME}" >&2
+        return 1
+    fi
+    sudo rm -rf /opt/${OPENTOFU_DIR_NAME}
+    sh ${HOME_PACKAGES_DIR}/${OPENTOFU_INSTALL_SCRIPT_NAME} --install-method standalone --root-method sudo \
+        --opentofu-version ${OPENTOFU_VERSION} --install-path /opt/${OPENTOFU_DIR_NAME}/bin --symlink-path -
+    makeOptLink /opt/${OPENTOFU_NAME} /opt/${OPENTOFU_DIR_NAME}
 }

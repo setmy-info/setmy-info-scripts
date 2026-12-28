@@ -10,6 +10,9 @@ hf_download_func() {
 }
 
 hf_install_func() {
-    sudo env PATH="${PATH}" HF_HOME=/opt/${HF_NAME} HF_CLI_BIN_DIR=/usr/local/bin \
+    sudo env PATH="${PATH}" HF_HOME=/opt/${HF_NAME} HF_CLI_BIN_DIR=/opt/${HF_NAME}/bin \
         bash ${HF_DOWNLOAD_DIR}/install.sh --force --no-modify-path --exclude-skill
+    case "$(readlink /usr/local/bin/${HF_NAME} 2> /dev/null)" in
+        /opt/${HF_NAME}/*) sudo rm -f /usr/local/bin/${HF_NAME} ;;
+    esac
 }

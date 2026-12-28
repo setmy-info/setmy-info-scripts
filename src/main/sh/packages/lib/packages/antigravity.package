@@ -1,13 +1,21 @@
 ANTIGRAVITY_NAME=antigravity
 ANTIGRAVITY_INSTALL_SCRIPT_NAME=${ANTIGRAVITY_NAME}-install.sh
 ANTIGRAVITY_INSTALL_SCRIPT_URL=https://antigravity.google/cli/install.sh
+ANTIGRAVITY_STAGING_DIR=${HOME_PACKAGES_DIR}/${ANTIGRAVITY_NAME}
 
 # https://antigravity.google/cli/install.sh
 
 antigravity_download_func() {
+    rm -f ${HOME_PACKAGES_DIR}/${ANTIGRAVITY_INSTALL_SCRIPT_NAME} ${ANTIGRAVITY_STAGING_DIR}/bin/agy
     smi-download ${ANTIGRAVITY_INSTALL_SCRIPT_URL} ${HOME_PACKAGES_DIR}/${ANTIGRAVITY_INSTALL_SCRIPT_NAME}
+    mkdir -p ${ANTIGRAVITY_STAGING_DIR}/bin
+    env HOME=${ANTIGRAVITY_STAGING_DIR} bash ${HOME_PACKAGES_DIR}/${ANTIGRAVITY_INSTALL_SCRIPT_NAME} --dir ${ANTIGRAVITY_STAGING_DIR}/bin
 }
 
 antigravity_install_func() {
-    bash ${HOME_PACKAGES_DIR}/${ANTIGRAVITY_INSTALL_SCRIPT_NAME}
+    ANTIGRAVITY_VERSION=$(${ANTIGRAVITY_STAGING_DIR}/bin/agy --version | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1)
+    [ -n "${ANTIGRAVITY_VERSION}" ] || { echo "No version of ${ANTIGRAVITY_STAGING_DIR}/bin/agy" >&2; return 1; }
+    sudo mkdir -p /opt/${ANTIGRAVITY_NAME}-${ANTIGRAVITY_VERSION}/bin
+    sudo install -m 755 ${ANTIGRAVITY_STAGING_DIR}/bin/agy /opt/${ANTIGRAVITY_NAME}-${ANTIGRAVITY_VERSION}/bin/agy
+    makeOptLink /opt/${ANTIGRAVITY_NAME} /opt/${ANTIGRAVITY_NAME}-${ANTIGRAVITY_VERSION}
 }

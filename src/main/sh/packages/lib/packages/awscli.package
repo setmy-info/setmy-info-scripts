@@ -1,16 +1,21 @@
 AWSCLI_NAME=awscli
-AWSCLI_ZIP_FILE_NAME=awscliv2.zip
-AWSCLI_ZIP_FILE_URL=https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+AWSCLI_VERSION=2.44.8
+AWSCLI_DIR_NAME=${AWSCLI_NAME}-${AWSCLI_VERSION}
+AWSCLI_ZIP_FILE_NAME=awscli-exe-linux-x86_64-${AWSCLI_VERSION}.zip
+AWSCLI_ZIP_FILE_URL=https://awscli.amazonaws.com/${AWSCLI_ZIP_FILE_NAME}
+AWSCLI_UNPACK_DIR=${HOME_PACKAGES_DIR}/${AWSCLI_DIR_NAME}-unpack
+
+# https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.8.zip
+# https://raw.githubusercontent.com/aws/aws-cli/v2/CHANGELOG.rst
 
 awscli_download_func() {
     smi-download ${AWSCLI_ZIP_FILE_URL} ${HOME_PACKAGES_DIR}/${AWSCLI_ZIP_FILE_NAME}
-    unzip -o ${HOME_PACKAGES_DIR}/${AWSCLI_ZIP_FILE_NAME} -d ${HOME_PACKAGES_DIR}/awscli-unpack
+    rm -rf ${AWSCLI_UNPACK_DIR}
+    unzip -q -o ${HOME_PACKAGES_DIR}/${AWSCLI_ZIP_FILE_NAME} -d ${AWSCLI_UNPACK_DIR}
 }
 
 awscli_install_func() {
-    if [ -d /usr/local/aws-cli ]; then
-        sudo ${HOME_PACKAGES_DIR}/awscli-unpack/aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli --update
-    else
-        sudo ${HOME_PACKAGES_DIR}/awscli-unpack/aws/install
-    fi
+    sudo rm -rf /opt/${AWSCLI_DIR_NAME}
+    sudo ${AWSCLI_UNPACK_DIR}/aws/install --install-dir /opt/${AWSCLI_DIR_NAME} --bin-dir /opt/${AWSCLI_DIR_NAME}/bin
+    makeOptLink /opt/${AWSCLI_NAME} /opt/${AWSCLI_DIR_NAME}
 }

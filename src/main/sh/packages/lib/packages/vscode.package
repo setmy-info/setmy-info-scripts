@@ -1,16 +1,23 @@
-VSCODE_NAME=code
-VSCODE_VERSION=1.115.0
-VSCODE_BUILD=1775600402
-VSCODE_COMMIT=41dd792b5e652393e7787322889ed5fdc58bd75b
-VSCODE_RPM_FILE_NAME=${VSCODE_NAME}-${VSCODE_VERSION}-${VSCODE_BUILD}.el8.x86_64.rpm
-VSCODE_RPM_FILE_URL=https://vscode.download.prss.microsoft.com/dbazure/download/stable/${VSCODE_COMMIT}/${VSCODE_RPM_FILE_NAME}
+VSCODE_NAME=vscode
+VSCODE_VERSION=1.151.1
+VSCODE_BUILD=1797643138
+VSCODE_COMMIT=5333c1dd678257d8b3d71cbd683e0923ad2d3d0d
+VSCODE_SHA256=c1deb877948ed2fc6245ed022871e965c75111387ca7a379006008d5386e8255
+VSCODE_DIR_NAME=${VSCODE_NAME}-${VSCODE_VERSION}
+VSCODE_TAR_GZ_FILE_NAME=code-stable-x64-${VSCODE_BUILD}.tar.gz
+VSCODE_TAR_GZ_FILE_URL=https://vscode.download.prss.microsoft.com/dbazure/download/stable/${VSCODE_COMMIT}/${VSCODE_TAR_GZ_FILE_NAME}
 
-# https://vscode.download.prss.microsoft.com/dbazure/download/stable/41dd792b5e652393e7787322889ed5fdc58bd75b/code-1.115.0-1775600402.el8.x86_64.rpm
+# https://update.code.visualstudio.com/api/versions/1.151.1/linux-x64/stable gives the url and sha256hash
+# https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/code-stable-x64-1797643138.tar.gz
 
 vscode_download_func() {
-    smi-download ${VSCODE_RPM_FILE_URL} ${HOME_PACKAGES_DIR}/${VSCODE_RPM_FILE_NAME}
+    smi-download ${VSCODE_TAR_GZ_FILE_URL} ${HOME_PACKAGES_DIR}/${VSCODE_TAR_GZ_FILE_NAME}
+    verifySha256 ${HOME_PACKAGES_DIR}/${VSCODE_TAR_GZ_FILE_NAME} ${VSCODE_SHA256}
 }
 
 vscode_install_func() {
-    sudo dnf install -y ${HOME_PACKAGES_DIR}/${VSCODE_RPM_FILE_NAME}
+    sudo rm -rf /opt/${VSCODE_DIR_NAME}
+    sudo mkdir -p /opt/${VSCODE_DIR_NAME}
+    sudo tar -xzf ${HOME_PACKAGES_DIR}/${VSCODE_TAR_GZ_FILE_NAME} -C /opt/${VSCODE_DIR_NAME} --strip-components=1
+    makeOptLink /opt/${VSCODE_NAME} /opt/${VSCODE_DIR_NAME}
 }

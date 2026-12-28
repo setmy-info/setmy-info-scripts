@@ -20,6 +20,15 @@ buildPackages() {
     done
 }
 
+upgradePackages() {
+    INSTALLABLE_PACKAGES=${*}
+    UPGRADE_RESULT=0
+    for INSTALLABLE_PACKAGE in ${INSTALLABLE_PACKAGES}; do
+        upgradePackage ${INSTALLABLE_PACKAGE} || UPGRADE_RESULT=1
+    done
+    return ${UPGRADE_RESULT}
+}
+
 installPackages() {
     INSTALLABLE_PACKAGES=${*}
     for INSTALLABLE_PACKAGE in ${INSTALLABLE_PACKAGES}; do
@@ -50,6 +59,21 @@ buildPackage() {
         ${PACKAGE_FUNCTION_PREFIX}_build_func
     else
         echo "Nothing to build for package: ${PACKAGE_NAME}"
+    fi
+}
+
+# A package upgrades in place only when it has an upgrade function; the others are upgraded by installing the
+# new version, which smi-install-package does.
+upgradePackage() {
+    PACKAGE_NAME=${1}
+    PACKAGE_FUNCTION_PREFIX=$(packageFunctionPrefix ${PACKAGE_NAME})
+    includePackage ${PACKAGE_NAME}
+    if command -v ${PACKAGE_FUNCTION_PREFIX}_upgrade_func > /dev/null 2>&1; then
+        echo "Upgrading package: ${PACKAGE_NAME}"
+        ${PACKAGE_FUNCTION_PREFIX}_upgrade_func
+    else
+        echo "No upgrade step for package: ${PACKAGE_NAME}, smi-install-package ${PACKAGE_NAME} installs the new version" >&2
+        return 1
     fi
 }
 

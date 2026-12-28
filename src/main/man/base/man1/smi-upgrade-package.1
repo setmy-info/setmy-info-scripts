@@ -1,0 +1,69 @@
+.TH smi-upgrade-package "1" "December 2026" "SMI Toolset" "SMI Base Command"
+.SH NAME
+smi-upgrade-package \- upgrade an installed SMI package in place
+.SH SYNOPSIS
+.B smi-upgrade-package
+.I PACKAGE_NAME...
+.SH DESCRIPTION
+.B smi-upgrade-package
+runs the upgrade function,
+.IB package _upgrade_func ,
+of each named package, after
+.BR smi-download-package (1)
+has fetched the new version:
+.PP
+.RS
+.nf
+smi-download-package k3s      the version of the package, checked
+smi-upgrade-package k3s       replace the installed one, restart it
+.fi
+.RE
+.PP
+An upgrade keeps what the first install set up, such as configuration, data, services and firewall rules,
+and only replaces the software.
+Most packages need no upgrade step: they install each version into its own
+.I /opt/NAME-VERSION
+and move the
+.I /opt/NAME
+link, so
+.BR smi-install-package (1)
+of the new version is the upgrade.
+For a package without an upgrade function the command says so and fails.
+.SH PACKAGES WITH AN UPGRADE STEP
+.TP
+.B k3s
+The upgrade of the K3s documentation: the downloaded, checked binary of the release replaces
+.IR /usr/local/bin/k3s ,
+and the
+.B k3s
+or
+.B k3s-agent
+service that is running is restarted. The versions before and after are printed. K3s must be installed.
+Kubernetes supports upgrading one minor version at a time, so an upgrade that skips a minor version, 1.35 to
+1.37, is refused: upgrade through the latest patch release of each minor version in between, with a copy of
+.I k3s.package
+in the home packages directory, which is read after the one of the system, and its
+.B K3S_VERSION
+changed. With several nodes, upgrade the
+servers first, one at a time, then the agents.
+.SH EXAMPLES
+.RS
+.nf
+smi-versions-spider -n k3s
+smi-download-package k3s && smi-upgrade-package k3s
+.fi
+.RE
+.SH EXIT STATUS
+.TP
+.B 0
+Every package was upgraded.
+.TP
+.B 1
+A package has no upgrade step or its upgrade failed.
+.SH "SEE ALSO"
+.BR smi-download-package (1),
+.BR smi-install-package (1),
+.BR smi-build-package (1),
+.BR smi-versions-spider (1)
+.SH AUTHOR
+Imre Tabur <imre.tabur@mail.ee>

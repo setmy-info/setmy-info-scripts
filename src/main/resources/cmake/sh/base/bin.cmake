@@ -63,6 +63,7 @@ INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-pentest-gather"         DESTINATION
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-restorecon"             DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-download-package"       DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-build-package"          DESTINATION bin)
+INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-upgrade-package"        DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-upload"                 DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-remote-exec"            DESTINATION bin)
 INSTALL(PROGRAMS  "${BINARY_OUTPUT_PATH}/smi-external-ip"            DESTINATION bin)

@@ -1,14 +1,28 @@
 K3S_NAME=k3s
+K3S_VERSION=1.37.4
+K3S_RELEASE=v${K3S_VERSION}+k3s1
+K3S_RELEASE_URL=https://github.com/k3s-io/k3s/releases/download/v${K3S_VERSION}%2Bk3s1
 K3S_FILE_NAME=${K3S_NAME}.sh
 K3S_ZIP_FILE_URL=https://get.k3s.io
+K3S_BINARY_FILE_NAME=${K3S_NAME}-${K3S_RELEASE}
+K3S_SHA256_FILE_NAME=${K3S_NAME}-${K3S_RELEASE}-sha256sum-amd64.txt
+
+# https://github.com/k3s-io/k3s/releases/download/v1.37.4%2Bk3s1/k3s
+# https://github.com/k3s-io/k3s/releases/download/v1.37.4%2Bk3s1/sha256sum-amd64.txt
 
 k3s_download_func() {
+    rm -f ${HOME_PACKAGES_DIR}/${K3S_FILE_NAME}
     smi-download ${K3S_ZIP_FILE_URL} ${HOME_PACKAGES_DIR}/${K3S_FILE_NAME}
     chmod +x "${HOME_PACKAGES_DIR}/${K3S_FILE_NAME}"
+    smi-download ${K3S_RELEASE_URL}/sha256sum-amd64.txt ${HOME_PACKAGES_DIR}/${K3S_SHA256_FILE_NAME}
+    smi-download ${K3S_RELEASE_URL}/${K3S_NAME} ${HOME_PACKAGES_DIR}/${K3S_BINARY_FILE_NAME}
+    verifySha256 ${HOME_PACKAGES_DIR}/${K3S_BINARY_FILE_NAME} \
+        $(awk '$2 == "k3s" { print $1 }' ${HOME_PACKAGES_DIR}/${K3S_SHA256_FILE_NAME})
 }
 
 k3s_install_func() {
-    sudo ${HOME_PACKAGES_DIR}/${K3S_FILE_NAME}
+    sudo install -m 755 ${HOME_PACKAGES_DIR}/${K3S_BINARY_FILE_NAME} /usr/local/bin/${K3S_NAME}
+    sudo env INSTALL_K3S_SKIP_DOWNLOAD=true ${HOME_PACKAGES_DIR}/${K3S_FILE_NAME}
 
     sudo sh -c 'echo "K3S_KUBECONFIG_MODE=\"644\"" > /etc/systemd/system/k3s.service.env'
 
@@ -19,4 +33,27 @@ k3s_install_func() {
 
     sudo systemctl daemon-reexec
     sudo systemctl restart k3s
+}
+
+# The upgrade of the K3s guide: the binary of the new release replaces /usr/local/bin/k3s, and the server or
+# agent service restarts; the configuration, the data and the firewall rules of the install stay.
+k3s_upgrade_func() {
+    [ -x /usr/local/bin/${K3S_NAME} ] || { echo "K3s is not installed, smi-install-package k3s installs it" >&2; return 1; }
+    [ -f ${HOME_PACKAGES_DIR}/${K3S_BINARY_FILE_NAME} ] || { echo "Download it first: smi-download-package k3s" >&2; return 1; }
+    K3S_FROM=$(/usr/local/bin/${K3S_NAME} --version | head -n 1)
+    echo "From: ${K3S_FROM}"
+    K3S_FROM_MINOR=$(echo "${K3S_FROM}" | sed -n 's/.* v1\.\([0-9]*\)\..*/\1/p')
+    K3S_TO_MINOR=$(echo "${K3S_VERSION}" | cut -d . -f 2)
+    if [ -n "${K3S_FROM_MINOR}" ] && [ $((K3S_TO_MINOR - K3S_FROM_MINOR)) -gt 1 ]; then
+        echo "Kubernetes upgrades one minor version at a time: 1.${K3S_FROM_MINOR} to 1.$((K3S_FROM_MINOR + 1)) first," >&2
+        echo "with a copy of k3s.package in $(smi-home-packages-location) and its K3S_VERSION changed" >&2
+        return 1
+    fi
+    sudo install -m 755 ${HOME_PACKAGES_DIR}/${K3S_BINARY_FILE_NAME} /usr/local/bin/${K3S_NAME}
+    for K3S_SERVICE in k3s k3s-agent; do
+        if systemctl is-active --quiet ${K3S_SERVICE}; then
+            sudo systemctl restart ${K3S_SERVICE}
+        fi
+    done
+    echo "To: $(/usr/local/bin/${K3S_NAME} --version | head -n 1)"
 }

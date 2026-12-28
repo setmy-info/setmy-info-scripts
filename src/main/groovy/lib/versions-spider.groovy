@@ -2014,6 +2014,27 @@ class HfDriverExecute extends DriverExecuteBase implements DriverExecute, Name, 
     }
 }
 
+class K3sDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/k3s-io/k3s/releases/download/v1.37.4%2Bk3s1/k3s
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name == "k3s" }
+        if (!asset) throw new RuntimeException("No k3s found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/k3s-io/k3s/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "k3s"
+    }
+}
+
 class KubectlDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2508,6 +2529,7 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new GhDriverExecute(), rulesRegister)
     fillWithRules(new GlabDriverExecute(), rulesRegister)
     fillWithRules(new HfDriverExecute(), rulesRegister)
+    fillWithRules(new K3sDriverExecute(), rulesRegister)
     fillWithRules(new KubectlDriverExecute(), rulesRegister)
     fillWithRules(new MinikubeDriverExecute(), rulesRegister)
     fillWithRules(new VscodeDriverExecute(), rulesRegister)

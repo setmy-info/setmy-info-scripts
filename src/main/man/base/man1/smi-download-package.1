@@ -351,7 +351,20 @@ Argo Workflows CLI.
 Docker container platform.
 .TP
 .B k3s
-K3s lightweight Kubernetes distribution.
+K3s lightweight Kubernetes distribution. The download fetches the install script of
+.IR get.k3s.io ,
+and the
+.I k3s
+binary of the pinned GitHub release, checked against its
+.IR sha256sum-amd64.txt .
+The install puts the binary in
+.I /usr/local/bin/k3s
+and runs the script with
+.BR INSTALL_K3S_SKIP_DOWNLOAD=true ,
+so the service uses the checked binary, then opens the firewall for it. It stays a host service outside
+.IR /opt .
+A new version is put in place by
+.BR smi-upgrade-package (1).
 .TP
 .B kubectl
 Kubernetes command-line tool, the release binary of

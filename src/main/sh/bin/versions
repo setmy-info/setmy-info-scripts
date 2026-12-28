@@ -55,6 +55,8 @@ java --version
 echo ######################
 python --version
 echo ######################
+k3s --version
+echo ######################
 kubectl version --client
 echo ######################
 minikube version

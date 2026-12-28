@@ -296,6 +296,12 @@ Without it, a job of a cluster with an NFS share can reach the NFS server, and a
 of the job, which needs no mount, may read the whole share by claiming any user id.
 A job that has to reach a private address, such as an internal download server, needs an
 \fBipBlock\fR of it added to the policy.
+.IP
+The network policy controller of k3s, kube-router, lets a new pod out a moment after it starts,
+and until then rejects its connections, so a command that connects at once may fail to connect,
+curl with exit status 7.
+A command of a job that downloads retries, as \fBsmi-k8s-download\fR(1) and \fBsmi-download\fR(1) do
+with \fBcurl --retry 5 --retry-delay 1 --retry-all-errors\fR.
 .PP
 None of this keeps out who may create jobs in the namespace: they choose the pod and may mount any
 directory of the host.

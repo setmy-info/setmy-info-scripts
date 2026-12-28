@@ -55,7 +55,9 @@ default \fBmicroservice\fR, as the base image runs as root.
 Empty runs curl directly, as the \fBUSER\fR of the image, for any image with curl.
 .TP
 .B SMI_K8S_DOWNLOAD_OPTIONS
-The curl options, default \fB-L --fail --silent --show-error --create-dirs\fR.
+The curl options, default \fB-L --fail --silent --show-error --create-dirs --retry 5 --retry-delay 1 --retry-all-errors\fR.
+The retries get over the first moment of a new pod, in which a NetworkPolicy, such as the one of
+\fBsmi-k8s-job-apply\fR(1), may not let it out yet.
 .SH EXIT STATUS
 .PP
 0 when every file arrived, 2 when any did not, 1 on a usage error.

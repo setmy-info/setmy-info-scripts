@@ -8,7 +8,8 @@ smi-download \- Download a file using curl with automatic directory creation
 .SH DESCRIPTION
 .PP
 .B smi-download
-downloads a file from \fIFROM_URL\fR and saves it to \fITO_FILE\fR using \fBcurl -L --fail\fR.
+downloads a file from \fIFROM_URL\fR and saves it to \fITO_FILE\fR using \fBcurl -L --fail --retry 5 --retry-delay 1 --retry-all-errors\fR,
+so a failed connection or an HTTP error is tried again, five times a second apart.
 If the parent directory of \fITO_FILE\fR does not exist, it is created automatically.
 If the \fITO_FILE\fR already exists, the download is skipped.
 .PP

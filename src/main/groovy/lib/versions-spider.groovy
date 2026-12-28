@@ -1532,8 +1532,8 @@ class ElixirDriverExecute extends DriverExecuteBase implements DriverExecute, Na
         return { href ->
             // https://github.com/elixir-lang/elixir/releases/tag/v1.19.5
             href = href.toLowerCase()
-            if (!href.contains("/elixir-lang/elixir/releases/tag/v")) return false
-            if (href.contains("-rc")) return false
+            // Only releases vX.Y.Z: neither -rc tags nor moving tags such as v1.21-latest.
+            if (!(href ==~ /.*\/elixir-lang\/elixir\/releases\/tag\/v[0-9]+\.[0-9]+\.[0-9]+/)) return false
             return true
         }
     }

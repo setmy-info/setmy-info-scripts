@@ -2014,6 +2014,127 @@ class HfDriverExecute extends DriverExecuteBase implements DriverExecute, Name, 
     }
 }
 
+class KubectlDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://dl.k8s.io/release/v1.38.0/bin/linux/amd64/kubectl
+        def version = new URL(getUrl()).text.trim()
+        if (!(version ==~ /v[0-9]+\.[0-9]+\.[0-9]+/)) throw new RuntimeException("No kubectl version in ${getUrl()}: ${version}")
+        println "https://dl.k8s.io/release/${version}/bin/linux/amd64/kubectl"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://dl.k8s.io/release/stable.txt"
+    }
+
+    @Override
+    String getName() {
+        return "kubectl"
+    }
+}
+
+class MinikubeDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/kubernetes/minikube/releases/download/v1.39.0/minikube-linux-amd64
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        def asset = json.assets.find { it.name == "minikube-linux-amd64" }
+        if (!asset) throw new RuntimeException("No minikube-linux-amd64 found in latest release")
+        println asset.browser_download_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/kubernetes/minikube/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "minikube"
+    }
+}
+
+class VscodeDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/code-stable-x64-1797643138.tar.gz
+        // The update API of VS Code names the tar.gz, its version, commit and SHA-256: all of vscode.package.
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        println json.url
+        println "version ${json.productVersion} commit ${json.version} sha256 ${json.sha256hash}"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://update.code.visualstudio.com/api/update/linux-x64/stable/latest"
+    }
+
+    @Override
+    String getName() {
+        return "vscode"
+    }
+}
+
+class OpentofuDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/opentofu/opentofu/releases/tag/v1.13.13
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        println json.html_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/opentofu/opentofu/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "opentofu"
+    }
+}
+
+class AwscliDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.8.zip
+        // AWS CLI v2 has no GitHub releases; the first version heading of its changelog is the latest release.
+        def version = new URL(getUrl()).text.readLines().find { it ==~ /[0-9]+\.[0-9]+\.[0-9]+/ }
+        if (!version) throw new RuntimeException("No version in ${getUrl()}")
+        println "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-${version}.zip"
+    }
+
+    @Override
+    String getUrl() {
+        return "https://raw.githubusercontent.com/aws/aws-cli/v2/CHANGELOG.rst"
+    }
+
+    @Override
+    String getName() {
+        return "awscli"
+    }
+}
+
+class CodexDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
+    @Override
+    void execute(WebDriver driver) {
+        // https://github.com/openai/codex/releases/tag/rust-v0.180.0
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        println json.html_url
+    }
+
+    @Override
+    String getUrl() {
+        return "https://api.github.com/repos/openai/codex/releases/latest"
+    }
+
+    @Override
+    String getName() {
+        return "codex"
+    }
+}
+
 class LlamaDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
@@ -2387,6 +2508,12 @@ static RulesRegister fillWithRules(RulesRegister rulesRegister) {
     fillWithRules(new GhDriverExecute(), rulesRegister)
     fillWithRules(new GlabDriverExecute(), rulesRegister)
     fillWithRules(new HfDriverExecute(), rulesRegister)
+    fillWithRules(new KubectlDriverExecute(), rulesRegister)
+    fillWithRules(new MinikubeDriverExecute(), rulesRegister)
+    fillWithRules(new VscodeDriverExecute(), rulesRegister)
+    fillWithRules(new OpentofuDriverExecute(), rulesRegister)
+    fillWithRules(new AwscliDriverExecute(), rulesRegister)
+    fillWithRules(new CodexDriverExecute(), rulesRegister)
     fillWithRules(new LlamaDriverExecute(), rulesRegister)
     fillWithRules(new OllamaDriverExecute(), rulesRegister)
     fillWithRules(new VllmDriverExecute(), rulesRegister)

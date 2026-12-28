@@ -80,6 +80,17 @@ includePackage() {
     fi
 }
 
+# verifySha256 FILE SHA256: checks a download against its published SHA-256; a mismatching file is removed, so
+# the next download fetches it again instead of installing it.
+verifySha256() {
+    if echo "${2}  ${1}" | sha256sum -c -; then
+        return 0
+    fi
+    echo "SHA-256 mismatch, removed: ${1}" >&2
+    rm -f "${1}"
+    return 1
+}
+
 makeOptLink() {
     PACKAGE_OPT_LINK=${1}
     PACKAGE_OPT_DIR=${2}

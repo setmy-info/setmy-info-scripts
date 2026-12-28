@@ -540,6 +540,13 @@ Smaller host integration that is fine to keep outside: `camundam` writes `/usr/s
 The profiles follow the installs: `claude.profile` and `antigravity.profile` put `~/.local/bin` on the PATH,
 so even with the binary on the share they would not find it.
 
+**Done (2026-12-28):** `kubectl` and `minikube` by S3 from their release binaries, checked against the
+published `.sha256` files, the first packages with a checksum check (`verifySha256` of `packages.sh`); `vscode`
+by S3 from the tar.gz, checked against the SHA-256 of the VS Code update API; `hf`, `opentofu`, `awscli`,
+`antigravity` and `codex` by S2. Each is in `/opt/NAME-VERSION` (`/opt/hf` stays unversioned, as its installer
+replaces its venv itself) with a profile; `antigravity.profile` no longer names `~/.local/bin`. Left from the
+table: S1 for `claude`, `cursor`, `qwen`, S9 `codewhale`, S5, S6, S7, S4, and `docker` stays as it is.
+
 ### 10.2 Ways to bring them under `/opt`
 
 Each way keeps the rule of the rest of the toolset: the software in `/opt/NAME-VERSION`, `/opt/NAME` a link

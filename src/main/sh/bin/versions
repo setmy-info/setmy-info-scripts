@@ -55,7 +55,17 @@ java --version
 echo ######################
 python --version
 echo ######################
-kubectl version
+kubectl version --client
+echo ######################
+minikube version
+echo ######################
+code --version
+echo ######################
+tofu version
+echo ######################
+codex --version
+echo ######################
+agy --version
 echo ######################
 mn --version
 echo ######################

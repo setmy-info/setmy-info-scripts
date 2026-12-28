@@ -29,10 +29,39 @@ Each name corresponds to a \fB.package\fR definition file in the packages librar
 Anthropic Claude Code CLI — installs via \fBhttps://claude.ai/install.sh\fR.
 .TP
 .B antigravity
-Google Antigravity CLI (\fBagy\fR) — installs via \fBhttps://antigravity.google/cli/install.sh\fR; replaces the deprecated Gemini CLI.
+Google Antigravity CLI (\fBagy\fR), replacing the deprecated Gemini CLI. The download runs
+\fBhttps://antigravity.google/cli/install.sh\fR with \fB\-\-dir\fR into
+.I antigravity/bin
+of the packages directory, with
+.B HOME
+there too; the install names the directory by
+.B agy \-\-version
+and copies the binary to
+.IR /opt/antigravity-VERSION/bin ,
+.I /opt/antigravity
+being a link to it. The installer always takes the latest version. The CLI updates itself in the background,
+which fails harmlessly for a user who cannot write
+.IR /opt ;
+a new version comes from a new download.
 .TP
 .B codex
-OpenAI Codex CLI — installs via \fBhttps://chatgpt.com/codex/install.sh\fR.
+OpenAI Codex CLI, by \fBhttps://chatgpt.com/codex/install.sh\fR run as root with
+.B CODEX_RELEASE
+set to the version of the package and
+.BR HOME ,
+.B CODEX_HOME
+and
+.B CODEX_INSTALL_DIR
+in
+.IR /opt/codex-VERSION ,
+so the release is in
+.I packages/standalone
+there,
+.I bin/codex
+links to it and no shell file is changed;
+.I /opt/codex
+is a link to it. Pinned, it does not update itself. The settings of a user stay in
+.IR ~/.codex .
 .TP
 .B codewhale
 Codewhale CLI — installs via \fBnpm install -g codewhale\fR.
@@ -48,7 +77,13 @@ Qwen Code CLI of Alibaba (\fBqwen\fR) — installs via its standalone install sc
 Model Context Protocol server runtime.
 .TP
 .B vscode
-Visual Studio Code editor.
+Visual Studio Code editor, the
+.B code
+command, from the linux-x64 tar.gz of Microsoft, checked against the SHA-256 the update API of VS Code
+publishes for it, written in the package with the version, commit and build; unpacked to
+.IR /opt/vscode-VERSION ,
+.I /opt/vscode
+being a link to it. No desktop file is installed.
 .TP
 .B idea
 JetBrains IntelliJ IDEA IDE.
@@ -319,10 +354,24 @@ Docker container platform.
 K3s lightweight Kubernetes distribution.
 .TP
 .B kubectl
-Kubernetes command-line tool.
+Kubernetes command-line tool, the release binary of
+.IR dl.k8s.io ,
+checked against its published
+.I kubectl.sha256
+by the download; a mismatching download is removed. Installed to
+.IR /opt/kubectl-VERSION/bin ,
+.I /opt/kubectl
+being a link to it.
 .TP
 .B minikube
-Local Kubernetes for development.
+Local Kubernetes for development, the
+.I minikube-linux-amd64
+binary of the GitHub release, checked against its published
+.I .sha256
+by the download; installed to
+.IR /opt/minikube-VERSION/bin ,
+.I /opt/minikube
+being a link to it.
 .SS CI/CD and DevOps
 .TP
 .B jenkins
@@ -350,17 +399,31 @@ Flowable BPMN, CMMN and DMN engine: the REST server
 Camunda modeler and platform tools.
 .TP
 .B awscli
-Amazon Web Services CLI.
+Amazon Web Services CLI version 2, the versioned zip of
+.IR awscli.amazonaws.com ,
+installed by its own
+.B aws/install
+with
+.B \-\-install\-dir /opt/awscli-VERSION
+and
+.BR "\-\-bin\-dir /opt/awscli-VERSION/bin" ,
+.I /opt/awscli
+being a link to it.
 .TP
 .B opentofu
 OpenTofu infrastructure as code command line,
 .BR tofu ,
 installed by
 .B https://get.opentofu.org/install-opentofu.sh
-with its standalone method, into
+with its standalone method and the version of the package, which checks the release with cosign or gpg,
+into
+.I /opt/opentofu-VERSION/bin
+without the link in
+.IR /usr/local/bin ,
 .I /opt/opentofu
-with the link
-.IR /usr/local/bin/tofu ;
+being a link to it; an
+.I /opt/opentofu
+directory of an older install has to be removed first;
 see
 .BR smi-aws-eks-create-tf (1).
 .TP
@@ -437,16 +500,17 @@ fetches again into
 The install runs it as root with
 .B HF_HOME=/opt/hf
 and
-.BR HF_CLI_BIN_DIR=/usr/local/bin ,
+.BR HF_CLI_BIN_DIR=/opt/hf/bin ,
 so it makes the venv
 .I /opt/hf/cli/venv
 of the
 .B python3
 on the PATH, 3.10 or newer, installs the latest huggingface_hub into it and links
+.I /opt/hf/bin/hf
+to its command, which the hf profile puts on the PATH, and the python3 and pip of the venv are not on it;
+a link
 .I /usr/local/bin/hf
-to its command, so
-.B hf
-is on the standard PATH and needs no profile, and the python3 and pip of the venv are not; with
+of an older install to it is removed; with
 .B --force
 it starts from a new venv, and with
 .B --no-modify-path

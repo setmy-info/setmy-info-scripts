@@ -18,6 +18,8 @@ Takes the tags of the remote as they are, with
 from the remote is dropped.
 .IP \[bu] 2
 Checks if the given version tag already exists, the remote ones included after that fetch.
+When it does and points to the commit being tagged, \fBHEAD\fR, there is nothing to do: the
+command says so and exits with 0, without moving \fBlatest\fR and without pushing.
 .IP \[bu] 2
 Creates an annotated tag with the version string as both name and message.
 .IP \[bu] 2
@@ -25,7 +27,8 @@ Forces the \fBlatest\fR tag to point to the newly created version.
 .IP \[bu] 2
 Pushes those two tags, and only those two, to the remote repository.
 .PP
-The command fails if the version tag already exists, or if the version argument is missing.
+The command fails if the version tag already exists on another commit, which means the version
+was not raised, or if the version argument is missing.
 .PP
 Only the version tag and
 .B latest
@@ -35,8 +38,13 @@ pushes every local tag, and on a build machine, which keeps the tags of every ea
 stale tag that differs from the remote one is refused by the remote
 .RB ( "already exists" )
 and fails the whole push, and with it the build, after the new tag has already arrived. A build
-that is repeated on a version that is already tagged therefore fails on the check, not halfway
-through the push.
+that is repeated on the same commit, such as a second build of an unchanged \fBmaster\fR, passes
+the check with nothing to do; one of a new commit that still carries a tagged version fails on the
+check, not halfway through the push.
+.SH EXIT STATUS
+.PP
+0 when the tags were made and pushed, or the version tag already points to \fBHEAD\fR; 1 when the
+version tag is on another commit, the version is missing, or a git command fails.
 .SH OPTIONS
 .PP
 This script takes a single required positional argument:

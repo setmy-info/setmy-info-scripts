@@ -1,0 +1,186 @@
+.TH smi-dns-lookup "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-lookup \- find out whether domain names are registered, from DNS, RDAP and whois, without a registrar
+.SH SYNOPSIS
+.B smi-dns-lookup
+\fINAME\fR...
+.SH DESCRIPTION
+.B smi-dns-lookup
+asks the public internet, not a registrar, so it needs no account and no credentials. It prints one
+line for each \fINAME\fR, in the order given:
+.PP
+.nf
+\fINAME STATE SOURCE NOTE\fR
+.fi
+.PP
+\fISTATE\fR is \fBregistered\fR, \fBfree\fR or \fBunknown\fR, and the note says why. The sources
+are asked in this order. A registered answer is certain and ends the lookup of the name: \fISOURCE\fR
+is the one that found it, and no other is asked. A name not found registered is asked of every source,
+and \fISOURCE\fR lists those that found it free, such as \fBdns,rdap,whois\fR; the note ends with
+those that did not answer. A name no source answered about is \fBunknown\fR.
+.TP
+.B dns
+\fBdig\fR(1), else \fBnslookup\fR(1), asks for the nameservers of the name. A name that exists in
+DNS, delegated to nameservers, is \fBregistered\fR, which is certain: nothing else is asked. A name
+that DNS does not know, NXDOMAIN, is only likely free, as a registered domain need not be in DNS: one
+without nameservers, or on hold; RDAP and whois are asked too.
+.TP
+.B rdap
+The Registration Data Access Protocol of the registry of the TLD, with \fBcurl\fR(1): the server of
+the TLD is taken from the bootstrap file of IANA, and a domain record means \fBregistered\fR, certain;
+HTTP 404 means \fBfree\fR as far as the registry knows. Some TLDs, such as some country codes, have
+no RDAP server.
+.TP
+.B whois
+\fBwhois\fR(1) of the whois package, which is needed: the text of the registry, read for
+"no match", "not found" and the like, or for the fields of a record. A text it does not understand is
+no answer.
+.PP
+\fBfree\fR is never certain: a registry may hold a name back, sell it at a premium price, or have
+it registered a moment ago. Only the registrar can tell whether it can be registered, and at which
+price: \fBsmi-dns-check\fR(1), or \fBsmi-dns-available\fR(1), which asks the registrar only about the
+names this command does not find registered.
+.PP
+The answers are those of the real internet, also with \fB\-e emulator\fR of the other commands: a
+test name of the emulators may be registered for real by somebody.
+.SH ENVIRONMENT
+.TP
+.B SMI_DNS_LOOKUP_SOURCES
+The sources and their order, default \fBdns rdap whois\fR; one left out is not needed.
+.TP
+.B SMI_DNS_RESOLVER
+The DNS server to ask, default that of the system.
+.TP
+.B SMI_DNS_RDAP_BOOTSTRAP
+The RDAP bootstrap file of IANA, default https://data.iana.org/rdap/dns.json.
+.TP
+.B SMI_DNS_RDAP_CACHE
+Where the bootstrap file is kept for a day, default \fB$(smi-home-location)/dns/rdap-dns.json\fR.
+.TP
+.B SMI_DNS_TIMEOUT
+Seconds an RDAP or a whois request may take, default 60.
+.PP
+No credentials are sent: the token or key of a registrar, which the other commands use, is never in
+a request of the lookup.
+.SH EXIT STATUS
+.TP
+.B 0
+Every name is free.
+.TP
+.B 1
+A usage error or a missing command.
+.TP
+.B 2
+A name is unknown: no source gave an answer.
+.TP
+.B 3
+A name is registered, and none is unknown.
+.SH EXAMPLES
+.SS "Try it out"
+.PP
+It asks the real internet and needs no account. A name in DNS is registered, certain, and nothing
+else is asked; exit 3:
+.RS 4
+.nf
+smi-dns-lookup example.com
+example.com registered dns delegated to elliott.ns.cloudflare.com. hera.ns.cloudflare.com.
+.fi
+.RE
+.PP
+A name nobody has: every source is asked, and all three say free; exit 0:
+.RS 4
+.nf
+smi-dns-lookup my-unlikely-shop-20261229.com
+my-unlikely-shop-20261229.com free dns,rdap,whois not in DNS; not found at RDAP https://rdap.verisign.com/com/v1; whois: no such domain
+.fi
+.RE
+.PP
+A list, in the order given; one registered makes exit 3:
+.RS 4
+.nf
+smi-dns-lookup my-unlikely-shop-20261229.com example.com example.ee
+.fi
+.RE
+.PP
+A country code without an RDAP server, where DNS and whois answer and RDAP is noted as not
+answered:
+.RS 4
+.nf
+smi-dns-lookup my-unlikely-shop-20261229.ee
+my-unlikely-shop-20261229.ee free dns,whois not in DNS; whois: no such domain; not answered: no RDAP server of .ee
+.fi
+.RE
+.SS "Sources"
+.PP
+Only DNS, the fastest and without whois, as a first filter of a long list:
+.RS 4
+.nf
+SMI_DNS_LOOKUP_SOURCES=dns smi-dns-lookup $(cat wished-names.txt)
+.fi
+.RE
+.PP
+Without whois installed, or with RDAP first:
+.RS 4
+.nf
+SMI_DNS_LOOKUP_SOURCES="dns rdap" smi-dns-lookup my-shop.com
+SMI_DNS_LOOKUP_SOURCES="rdap dns whois" smi-dns-lookup my-shop.com
+.fi
+.RE
+.PP
+Another DNS server than that of the system:
+.RS 4
+.nf
+SMI_DNS_RESOLVER=1.1.1.1 smi-dns-lookup my-shop.com
+.fi
+.RE
+.SS "In a script"
+.PP
+Ask the registrar only when the lookup does not find the name registered:
+.RS 4
+.nf
+smi-dns-lookup "${NAME}"
+case $? in
+    0) smi-dns-check -p namecheap "${NAME}" ;;
+    3) echo "${NAME} is registered" ;;
+    *) echo "${NAME}: no answer, try again" ;;
+esac
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+No source answers, here a DNS server that does not exist and no other source: \fBunknown\fR, exit
+2:
+.RS 4
+.nf
+SMI_DNS_RESOLVER=192.0.2.1 SMI_DNS_LOOKUP_SOURCES=dns smi-dns-lookup example.com
+example.com unknown - DNS did not answer: no status
+.fi
+.RE
+.PP
+whois is not installed, or a source is misspelled: exit 1, before anything is asked:
+.RS 4
+.nf
+smi-dns-lookup example.com
+smi-dns-lookup: Missing command: whois, of the whois package, or leave it out of SMI_DNS_LOOKUP_SOURCES
+SMI_DNS_LOOKUP_SOURCES="dns ftp" smi-dns-lookup example.com
+.fi
+.RE
+.PP
+No name, or one that is not a domain name; international names in Punycode:
+.RS 4
+.nf
+smi-dns-lookup
+smi-dns-lookup "not a name"
+smi-dns-lookup xn--mnchen-3ya.de
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-lookup bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-available (1),
+.BR smi-dns-check (1),
+.BR dig (1),
+.BR whois (1)

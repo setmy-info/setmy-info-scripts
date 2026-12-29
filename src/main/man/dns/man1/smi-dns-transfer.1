@@ -1,0 +1,169 @@
+.TH smi-dns-transfer "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-transfer \- transfer a domain in from another registrar and follow it
+.SH SYNOPSIS
+.B smi-dns-transfer
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fB\-y\fR] [\fB\-f\fR] [\fB\-Y\fR \fIYEARS\fR]
+[\fB\-w\fR \fISECONDS\fR] \fINAME\fR
+.SH DESCRIPTION
+.B smi-dns-transfer
+transfers the domain \fINAME\fR into the account with its EPP or auth code, \fBSMI_DNS_AUTH_CODE\fR,
+and follows it until it is done:
+.IP \[bu] 2
+A domain in the account already prints \fINAME \fBours\fR and exits with 0.
+.IP \[bu] 2
+A name that is not registered anywhere is not transferred, it can be registered: exit 2.
+.IP \[bu] 2
+At Cloudflare the transfer is checked first, the code and the lock of the domain at the old registrar
+included, and a domain that can not be transferred ends it with the reasons. At Namecheap those
+errors come with the transfer.
+.IP \[bu] 2
+Without \fB\-y\fR nothing is ordered or changed: it prints \fINAME \fBtransferable\fI PRICE
+CURRENCY\fR and exits with 4. A transfer costs a year of the domain.
+.IP \[bu] 2
+At Cloudflare the domain needs a zone in the account, which is made when there is none.
+.PP
+It prints \fINAME \fBtransferred\fR when the transfer is done, and each state on standard error. A
+cancelled or failed transfer ends with 2. One that is not done in \fB\-w\fR seconds goes on at the
+provider: the command prints \fINAME \fBtransferring\fR and exits with 5, and \fB\-f\fR follows it
+later. A transfer takes from minutes to days, as the old registrar answers. At Namecheap the
+transferred domain keeps its old nameservers; \fBsmi-dns-point\fR(1) \fB\-D\fR moves it to
+Namecheap's.
+.PP
+Namecheap's transfer states are read by their StatusID 5, done, and by a text with cancelled, failed or
+rejected in it, which the real service is still to confirm. Cloudflare's guide says that transfers are
+not yet available through its API; find out with the real account before relying on it.
+.SH OPTIONS
+.TP
+.B \-y
+Transfer: the price shown without it is accepted.
+.TP
+.B \-f
+Follow a transfer that was started before, without starting one; needs no code.
+.TP
+\fB\-Y\fR \fIYEARS\fR
+Years added with the transfer at Namecheap, default 1.
+.TP
+\fB\-w\fR \fISECONDS\fR
+How long to follow it, default \fBSMI_DNS_WAIT_MAX\fR.
+.PP
+\fB\-p\fR, \fB\-e\fR, the settings and the exit status are those of \fBsmi-dns\fR(1).
+.SH ENVIRONMENT
+.TP
+.B SMI_DNS_AUTH_CODE
+The EPP or auth code of the domain, from the old registrar; an environment variable, as a code on the
+command line would show in the process list. It goes to the provider in a file of the run, sent in
+Base64 to Cloudflare.
+.SH EXAMPLES
+.PP
+The examples run against the emulators of the project emulators, which have to be running; a
+health check answers when they are. Set the provider and the environment once:
+.RS 4
+.nf
+curl -s http://127.0.0.1:8600/actuator/health
+curl -s http://127.0.0.1:8601/actuator/health
+export SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap
+.fi
+.RE
+.PP
+An example changes the state of the emulator, a registered name is \fBours\fR afterwards, so
+reset it before each one; use 8601 with \fBSMI_DNS_PROVIDER=cloudflare\fR. The control API is only for
+trying out and tests: the commands never use it.
+.RS 4
+.nf
+curl -s -X POST http://127.0.0.1:8600/_emulator/reset
+.fi
+.RE
+.PP
+The code of the emulator's customer-site.com is EPP-customer-1, of its other test domains EPP-qa-1:
+.RS 4
+.nf
+export SMI_DNS_AUTH_CODE=EPP-customer-1
+.fi
+.RE
+.SS "Try it out"
+.PP
+Without \fB\-y\fR nothing is ordered: the price, exit 4:
+.RS 4
+.nf
+smi-dns-transfer customer-site.com
+customer-site.com transferable 12.18 USD
+smi-dns-transfer: run again with -y to transfer customer-site.com in, 12.18 USD
+.fi
+.RE
+.PP
+Transfer and follow it, the states on standard error, exit 0:
+.RS 4
+.nf
+smi-dns-transfer -y -w 60 customer-site.com
+customer-site.com transferred
+.fi
+.RE
+.PP
+Then point it, moving it to Namecheap's nameservers:
+.RS 4
+.nf
+smi-dns-point -D customer-site.com 192.0.2.10
+.fi
+.RE
+.PP
+A domain in the account already: exit 0, nothing ordered:
+.RS 4
+.nf
+smi-dns-transfer -y qa-site.com
+qa-site.com ours
+.fi
+.RE
+.SS "Not finished"
+.PP
+A transfer not done in \fB\-w\fR seconds goes on at the provider: exit 5; follow it later with
+\fB\-f\fR, which needs no code:
+.RS 4
+.nf
+SMI_DNS_AUTH_CODE=EPP-qa-1 smi-dns-transfer -y -w 12 qa-transfer-stuck.com
+qa-transfer-stuck.com transferring
+smi-dns-transfer -f -w 600 qa-transfer-stuck.com
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+No code: exit 1:
+.RS 4
+.nf
+env -u SMI_DNS_AUTH_CODE smi-dns-transfer customer-site.com
+.fi
+.RE
+.PP
+A wrong code, a domain locked at the old registrar, a transfer the old registrar rejects: exit 2:
+.RS 4
+.nf
+SMI_DNS_AUTH_CODE=wrong smi-dns-transfer -y -w 60 customer-site.com
+SMI_DNS_AUTH_CODE=EPP-locked-1 smi-dns-transfer -y -w 60 locked-site.com
+SMI_DNS_AUTH_CODE=EPP-qa-1 smi-dns-transfer -y -w 60 qa-transfer-rejected.com
+.fi
+.RE
+.PP
+A name not registered anywhere is not transferred: exit 2; register it instead:
+.RS 4
+.nf
+smi-dns-transfer -y qa-free.com
+.fi
+.RE
+.SS "Live"
+.PP
+The code from the old registrar, read without showing it:
+.RS 4
+.nf
+read -rs SMI_DNS_AUTH_CODE && export SMI_DNS_AUTH_CODE
+smi-dns-transfer -p namecheap customer-site.com
+smi-dns-transfer -p namecheap -y customer-site.com
+smi-dns-transfer -p namecheap -f customer-site.com
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-transfer bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-point (1)

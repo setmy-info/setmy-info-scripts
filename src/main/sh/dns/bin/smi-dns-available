@@ -1,0 +1,54 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+. "${DNS_LIB}/smi-dns-lookup.sh"
+
+usage() {
+    echo "Usage: smi-dns-available [-p namecheap|cloudflare] [-e live|sandbox|emulator] NAME ..." >&2
+    exit 1
+}
+
+while getopts p:e: OPTION; do
+    dns_option "${OPTION}" "${OPTARG:-}" || usage
+done
+shift $((OPTIND - 1))
+[ "${#}" -gt 0 ] || usage
+dns_names "$@"
+dns_setup
+lk_setup
+: > "${DNS_WORK}/lookup"
+ASK=
+for NAME in "$@"; do
+    NAME=$(dns_lower "${NAME}")
+    dns_lookup "${NAME}"
+    case "${LK_STATE}" in
+        registered) echo "${NAME} taken - - lookup ${LK_SOURCE}: ${LK_NOTE}" >> "${DNS_WORK}/lookup" ;;
+        *) echo "${NAME} lookup ${LK_STATE} ${LK_SOURCE}" >> "${DNS_WORK}/asked"; ASK="${ASK} ${NAME}" ;;
+    esac
+done
+[ -z "${ASK}" ] || dns_check ${ASK}
+RESULT=0
+for NAME in "$@"; do
+    NAME=$(dns_lower "${NAME}")
+    LINE=$(grep "^$(dns_re "${NAME}") " "${DNS_WORK}/lookup" | head -n 1)
+    if [ -z "${LINE}" ]; then
+        LINE=$(dns_line "${NAME}")
+        [ -n "${LINE}" ] || LINE="${NAME} error - - no answer for this name"
+        LOOKUP=$(grep "^$(dns_re "${NAME}") " "${DNS_WORK}/asked" | head -n 1 | cut -d ' ' -f 2-)
+        case "${LINE}" in
+            *" -") LINE="${LINE% -} ${LOOKUP}" ;;
+            *) LINE="${LINE}; ${LOOKUP}" ;;
+        esac
+    fi
+    echo "${LINE}"
+    case "$(echo "${LINE}" | cut -d ' ' -f 2)" in
+        free) ;;
+        error) RESULT=2 ;;
+        *) [ "${RESULT}" -eq 2 ] || RESULT=3 ;;
+    esac
+done
+exit ${RESULT}

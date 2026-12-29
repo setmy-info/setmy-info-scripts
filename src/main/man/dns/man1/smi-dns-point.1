@@ -1,0 +1,150 @@
+.TH smi-dns-point "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-point \- point a host of a domain at an address, keeping the other DNS records
+.SH SYNOPSIS
+.B smi-dns-point
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fB\-n\fR \fIHOST\fR] [\fB\-t\fR \fITYPE\fR]
+[\fB\-T\fR \fITTL\fR] [\fB\-m\fR \fIMX_PREFERENCE\fR] [\fB\-D\fR] \fINAME VALUE\fR
+.SH DESCRIPTION
+.B smi-dns-point
+makes \fIVALUE\fR the one record of \fITYPE\fR of the host \fIHOST\fR of the domain \fINAME\fR, and
+prints \fIHOST TYPE VALUE\fR \fBset\fR, or \fBunchanged\fR when it was so already, which is not an
+error. Records of that host and type with other values are replaced, so a domain that pointed at
+another server points at this one only. Every other record stays: Namecheap's domains.dns.setHosts
+replaces all records of a domain, so they are read first and sent back with the new one, their TTL,
+MX preference and the e-mail type of the domain included; at Cloudflare the one record is changed. Namecheap keeps MX
+records only with the e-mail type MX, so an MX record makes it MX, which ends Namecheap's e-mail
+forwarding of the domain.
+After a change the records are read again, and a record that is not there ends it with 2.
+.SH OPTIONS
+.TP
+\fB\-n\fR \fIHOST\fR
+The host, \fB@\fR for the domain itself, the default, or such as \fBwww\fR or \fBapi\fR.
+.TP
+\fB\-t\fR \fITYPE\fR
+A, AAAA, CNAME, TXT, MX, NS, CAA or SRV; default AAAA for a value with a colon, else A, which needs an
+IPv4 address, four numbers of 0 to 255.
+.TP
+\fB\-T\fR \fITTL\fR
+Seconds; default 1800 at Namecheap and automatic at Cloudflare. Without it the TTL of a record that has
+the value already is not compared.
+.TP
+\fB\-m\fR \fIMX_PREFERENCE\fR
+The preference of an MX record, default 10.
+.TP
+.B \-D
+First make the domain use the provider's own nameservers, Namecheap's domains.dns.setDefault, which a
+domain transferred in needs before its records can be set there. Until then it keeps the old
+nameservers and so the old records, and the site goes on working; after it, the records of the
+provider count. At Cloudflare the zone of the domain is used as it is.
+.PP
+\fB\-p\fR, \fB\-e\fR, the settings and the exit status are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+The examples run against the emulators of the project emulators, which have to be running; a
+health check answers when they are. Set the provider and the environment once:
+.RS 4
+.nf
+curl -s http://127.0.0.1:8600/actuator/health
+curl -s http://127.0.0.1:8601/actuator/health
+export SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap
+.fi
+.RE
+.PP
+An example changes the state of the emulator, a registered name is \fBours\fR afterwards, so
+reset it before each one; use 8601 with \fBSMI_DNS_PROVIDER=cloudflare\fR. The control API is only for
+trying out and tests: the commands never use it.
+.RS 4
+.nf
+curl -s -X POST http://127.0.0.1:8600/_emulator/reset
+.fi
+.RE
+.SS "Try it out"
+.PP
+Point the domain at a server, an A record of @; the type comes from the address:
+.RS 4
+.nf
+smi-dns-point qa-no-ip.com 192.0.2.10
+@ A 192.0.2.10 set
+smi-dns-point qa-no-ip.com 2001:db8::10
+@ AAAA 2001:db8::10 set
+.fi
+.RE
+.PP
+The same again is no error, exit 0:
+.RS 4
+.nf
+smi-dns-point qa-no-ip.com 192.0.2.10
+@ A 192.0.2.10 unchanged
+.fi
+.RE
+.PP
+A domain that pointed at another server points at this one only:
+.RS 4
+.nf
+smi-dns-point qa-other-ip.com 192.0.2.10
+.fi
+.RE
+.PP
+Another host, with its own TTL; the other records stay:
+.RS 4
+.nf
+smi-dns-point -n api -T 300 qa-site.com 192.0.2.10
+smi-dns-records qa-site.com
+.fi
+.RE
+.PP
+www as an alias, a TXT record with spaces, mail:
+.RS 4
+.nf
+smi-dns-point -n www -t CNAME qa-site.com qa-site.com
+smi-dns-point -t TXT qa-site.com 'v=spf1 include:example.com ~all'
+smi-dns-point -t MX -m 10 qa-site.com mail.example.com
+.fi
+.RE
+.PP
+A domain transferred in, still on its old nameservers: \fB\-D\fR moves it to Namecheap's first; see
+\fBsmi-dns-transfer\fR(1):
+.RS 4
+.nf
+smi-dns-point -D customer-site.com 192.0.2.10
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+Not an IPv4 address of an A record, or a type that is not supported: exit 1:
+.RS 4
+.nf
+smi-dns-point qa-no-ip.com 192.0.2.300
+smi-dns-point -t PTR qa-no-ip.com host.example.com
+.fi
+.RE
+.PP
+The provider refuses the change, or the record is not there when read again: exit 2:
+.RS 4
+.nf
+smi-dns-point qa-dns-error.com 192.0.2.10
+smi-dns-point qa-no-ip.com 203.0.113.66
+.fi
+.RE
+.PP
+At Namecheap, a domain on other nameservers, without \fB\-D\fR: exit 2:
+.RS 4
+.nf
+smi-dns-point qa-other-dns.com 192.0.2.10
+.fi
+.RE
+.SS "Live"
+.RS 4
+.nf
+smi-dns-point -p cloudflare my-shop.com 192.0.2.10
+smi-dns-point -p cloudflare -n www -t CNAME my-shop.com my-shop.com
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-point bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-records (1)

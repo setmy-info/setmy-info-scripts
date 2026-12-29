@@ -1,0 +1,143 @@
+.TH smi-dns-check "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-check \- check whether domain names are free at a registrar, with the price
+.SH SYNOPSIS
+.B smi-dns-check
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] \fINAME\fR...
+.SH DESCRIPTION
+.B smi-dns-check
+asks the provider about each \fINAME\fR and prints one line for each, in the order given:
+.PP
+.nf
+\fINAME STATE PRICE CURRENCY NOTE\fR
+.fi
+.PP
+with \fB-\fR for an empty field and the note running to the end of the line. \fISTATE\fR is:
+.TP
+.B free
+It can be registered; \fIPRICE\fR is that of one year, at Namecheap the price of the TLD with its
+additional cost, at Cloudflare its registration cost.
+.TP
+.B ours
+It is in the account already.
+.TP
+.B taken
+Somebody else's; at Cloudflare the note is the reason.
+.TP
+.B premium
+Free at a premium price, which Namecheap gives and Cloudflare does not; \fBsmi-dns-register\fR(1)
+does not register it.
+.TP
+.B unsupported
+The TLD can not be registered at this provider: not taken, and the note says why.
+.TP
+.B error
+The name was not checked, and the note says why. It is never reported as free or taken.
+.PP
+Names are checked 50 at a time at Namecheap and 20 at Cloudflare, their limits. When a request fails,
+each of its names is asked about alone, so one name the registry does not answer about leaves the
+others checked. A taken name is looked up in the account once more, to tell \fBours\fR from
+\fBtaken\fR. International names are given in Punycode.
+.PP
+The provider, the environment, the settings and the exit status are those of \fBsmi-dns\fR(1); 0 is
+every name free, 3 a name that is not, 2 a name not checked.
+.SH EXAMPLES
+.PP
+The examples run against the emulators of the project emulators, which have to be running; a
+health check answers when they are. Set the provider and the environment once:
+.RS 4
+.nf
+curl -s http://127.0.0.1:8600/actuator/health
+curl -s http://127.0.0.1:8601/actuator/health
+export SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap
+.fi
+.RE
+.PP
+An example changes the state of the emulator, a registered name is \fBours\fR afterwards, so
+reset it before each one; use 8601 with \fBSMI_DNS_PROVIDER=cloudflare\fR. The control API is only for
+trying out and tests: the commands never use it.
+.RS 4
+.nf
+curl -s -X POST http://127.0.0.1:8600/_emulator/reset
+.fi
+.RE
+.SS "Try it out"
+.PP
+Every state at once, exit 3, as not all are free:
+.RS 4
+.nf
+smi-dns-check qa-free.com qa-site.com taken-shop.com premium-shop.com shop.nosuchtld
+qa-free.com free 14.18 USD -
+qa-site.com ours - - -
+taken-shop.com taken - - -
+premium-shop.com premium 1300.00 USD -
+shop.nosuchtld unsupported - - TLD is not supported in API
+.fi
+.RE
+.PP
+One free name, exit 0, which a script can test:
+.RS 4
+.nf
+smi-dns-check qa-free.com && echo free
+.fi
+.RE
+.PP
+A name the registry does not answer about: \fBerror\fR, exit 2, and the other names are still
+checked one by one:
+.RS 4
+.nf
+smi-dns-check qa-check-error.com qa-free.com
+qa-check-error.com error - - Namecheap error 3031510 Error response from provider when checking the domain
+qa-free.com free 14.18 USD -
+.fi
+.RE
+.PP
+More names than one request takes, 55 here, are asked in batches:
+.RS 4
+.nf
+smi-dns-check $(seq -f 'c7-%02g.com' 1 55)
+.fi
+.RE
+.PP
+Cloudflare gives the reason in the note, and no price of a premium name:
+.RS 4
+.nf
+SMI_DNS_PROVIDER=cloudflare smi-dns-check premium-shop.com taken-shop.com
+premium-shop.com premium - - domain_premium
+taken-shop.com taken - - domain_unavailable
+.fi
+.RE
+.SS "Live"
+.PP
+The real service, with the credentials of \fBsmi-dns\fR(1) in the environment:
+.RS 4
+.nf
+smi-dns-check -p namecheap my-shop.com my-shop.net
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+A wrong credential, a rate limit, or a provider down; exit 2:
+.RS 4
+.nf
+NAMECHEAP_API_KEY=wrong smi-dns-check qa-free.com
+curl -s -X PUT http://127.0.0.1:8600/_emulator/cases/rate-limit \\
+     -H 'Content-Type: application/json' -d '{"enabled": true}'
+smi-dns-check qa-free.com
+.fi
+.RE
+.PP
+A name that is not a domain name, or no name: exit 1:
+.RS 4
+.nf
+smi-dns-check shop_one.com
+smi-dns-check
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-check bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-register (1)

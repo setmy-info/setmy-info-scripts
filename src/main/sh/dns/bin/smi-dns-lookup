@@ -1,0 +1,34 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+. "${DNS_LIB}/smi-dns-lookup.sh"
+
+usage() {
+    echo "Usage: smi-dns-lookup NAME ..." >&2
+    exit 1
+}
+
+while getopts '' OPTION; do
+    usage
+done
+shift $((OPTIND - 1))
+[ "${#}" -gt 0 ] || usage
+dns_names "$@"
+dns_setup_base
+lk_setup
+RESULT=0
+for NAME in "$@"; do
+    NAME=$(dns_lower "${NAME}")
+    dns_lookup "${NAME}"
+    echo "${NAME} ${LK_STATE} ${LK_SOURCE} ${LK_NOTE:--}"
+    case "${LK_STATE}" in
+        free) ;;
+        registered) [ "${RESULT}" -eq 2 ] || RESULT=3 ;;
+        *) RESULT=2 ;;
+    esac
+done
+exit ${RESULT}

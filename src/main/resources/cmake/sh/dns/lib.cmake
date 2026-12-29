@@ -1,0 +1,9 @@
+# PLACEHOLDER-BEGIN #
+MESSAGE("-- dns lib.cmake")
+
+INSTALL(FILES "${LIBRARY_OUTPUT_PATH}/smi-dns-common.sh"     DESTINATION lib)
+INSTALL(FILES "${LIBRARY_OUTPUT_PATH}/smi-dns-lookup.sh"     DESTINATION lib)
+INSTALL(FILES "${LIBRARY_OUTPUT_PATH}/smi-dns-namecheap.sh"  DESTINATION lib)
+INSTALL(FILES "${LIBRARY_OUTPUT_PATH}/smi-dns-cloudflare.sh" DESTINATION lib)
+
+# PLACEHOLDER-END #

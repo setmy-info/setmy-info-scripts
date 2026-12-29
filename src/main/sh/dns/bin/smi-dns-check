@@ -1,0 +1,34 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+
+usage() {
+    echo "Usage: smi-dns-check [-p namecheap|cloudflare] [-e live|sandbox|emulator] NAME ..." >&2
+    exit 1
+}
+
+while getopts p:e: OPTION; do
+    dns_option "${OPTION}" "${OPTARG:-}" || usage
+done
+shift $((OPTIND - 1))
+[ "${#}" -gt 0 ] || usage
+dns_names "$@"
+dns_setup
+dns_check "$@"
+RESULT=0
+for NAME in "$@"; do
+    NAME=$(dns_lower "${NAME}")
+    LINE=$(dns_line "${NAME}")
+    [ -n "${LINE}" ] || LINE="${NAME} error - - no answer for this name"
+    echo "${LINE}"
+    case "$(echo "${LINE}" | cut -d ' ' -f 2)" in
+        free) ;;
+        error) RESULT=2 ;;
+        *) [ "${RESULT}" -eq 2 ] || RESULT=3 ;;
+    esac
+done
+exit ${RESULT}

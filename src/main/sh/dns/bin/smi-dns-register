@@ -1,0 +1,102 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+
+usage() {
+    echo "Usage: smi-dns-register [-p namecheap|cloudflare] [-e live|sandbox|emulator] [-y] [-Y YEARS] [-w SECONDS] NAME ..." >&2
+    exit 1
+}
+
+YES=
+DNS_YEARS=1
+while getopts p:e:yY:w: OPTION; do
+    case "${OPTION}" in
+        y) YES=1 ;;
+        Y) DNS_YEARS=${OPTARG} ;;
+        w) SMI_DNS_WAIT_MAX=${OPTARG} ;;
+        *) dns_option "${OPTION}" "${OPTARG:-}" || usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "${#}" -gt 0 ] || usage
+dns_names "$@"
+dns_number -Y "${DNS_YEARS}"
+dns_setup
+dns_check "$@"
+: > "${DNS_WORK}/candidates"
+for NAME in "$@"; do
+    NAME=$(dns_lower "${NAME}")
+    if [ "$(dns_state "${NAME}")" = ours ]; then
+        echo "${NAME} ours"
+        dns_note "${NAME} is in the account already, nothing is registered"
+        exit 0
+    fi
+done
+for NAME in "$@"; do
+    NAME=$(dns_lower "${NAME}")
+    read -r NAME STATE PRICE CURRENCY NOTE << END
+$(dns_line "${NAME}")
+END
+    case "${STATE}" in
+        free) echo "${NAME} ${PRICE} ${CURRENCY}" >> "${DNS_WORK}/candidates" ;;
+        premium) dns_note "${NAME} is a premium name$([ "${PRICE}" = - ] || echo ", ${PRICE} ${CURRENCY}"), not registered by smi-dns-register" ;;
+        taken | unsupported) dns_note "${NAME} is ${STATE}$([ "${NOTE:--}" = - ] || echo ", ${NOTE}")" ;;
+        *) dns_error "${NAME} could not be checked, nothing after it in the list is registered: ${NOTE:-no answer}" ;;
+    esac
+done
+[ -s "${DNS_WORK}/candidates" ] || { dns_note "no name of the list is free"; exit 3; }
+while read -r NAME PRICE CURRENCY; do
+    if [ -z "${YES}" ]; then
+        echo "${NAME} free ${PRICE} ${CURRENCY}"
+        dns_note "run again with -y to register ${NAME} for ${DNS_YEARS} year(s), ${PRICE} ${CURRENCY}"
+        exit 4
+    fi
+    if [ "${PRICE}" = - ]; then
+        dns_note "the price of ${NAME} is not known"
+    else
+        dns_p_funds "${PRICE}" || dns_error "${DNS_WHY}"
+    fi
+    ATTEMPT=1
+    while :; do
+        dns_note "registering ${NAME} for ${DNS_YEARS} year(s), ${PRICE} ${CURRENCY}"
+        dns_p_register "${NAME}" "${DNS_YEARS}"
+        RESULT=${?}
+        WHY=${DNS_WHY}
+        CODE=${DNS_CODE}
+        case "${RESULT}" in
+            0) echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0 ;;
+            5) echo "${NAME} pending"; dns_note "${WHY}"; exit 5 ;;
+            3) dns_note "${NAME} was taken meanwhile: ${WHY}"; break ;;
+            2)
+                dns_check "${NAME}"
+                case "$(dns_state "${NAME}")" in
+                    ours) echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0 ;;
+                    taken | unsupported | premium) dns_note "${NAME} was taken meanwhile: ${WHY}"; break ;;
+                esac
+                dns_error "${WHY}" ;;
+            6)
+                dns_p_owned "${NAME}"
+                [ "${?}" -ne 0 ] || { echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0; }
+                case "${CODE}" in
+                    5??)
+                        [ "${ATTEMPT}" -lt 3 ] || dns_error "${WHY}"
+                        dns_note "${WHY}, ${NAME} is not in the account, ordering again"
+                        sleep "${DNS_WAIT}"
+                        ATTEMPT=$((ATTEMPT + 1))
+                        continue ;;
+                esac
+                dns_note "${WHY}, waiting up to ${DNS_WAIT_MAX} s to see whether ${NAME} arrives in the account"
+                dns_owned_wait "${DNS_WAIT_MAX}" "${NAME}" && { echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0; }
+                echo "${NAME} unknown"
+                dns_note "not known whether ${NAME} was registered, it is not ordered again; look with smi-dns-check ${NAME} later"
+                exit 5 ;;
+            *) dns_error "${WHY}" ;;
+        esac
+    done
+done < "${DNS_WORK}/candidates"
+dns_note "no name of the list could be registered"
+exit 3

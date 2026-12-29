@@ -1,0 +1,52 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+
+usage() {
+    echo "Usage: smi-dns-point [-p namecheap|cloudflare] [-e live|sandbox|emulator] [-n HOST] [-t TYPE] [-T TTL] [-m MX_PREFERENCE] [-D] NAME VALUE" >&2
+    exit 1
+}
+
+HOST=@
+TYPE=
+TTL=
+MX=-
+OWN_DNS=
+while getopts p:e:n:t:T:m:D OPTION; do
+    case "${OPTION}" in
+        n) HOST=${OPTARG} ;;
+        t) TYPE=$(printf '%s' "${OPTARG}" | tr 'a-z' 'A-Z') ;;
+        T) TTL=${OPTARG} ;;
+        m) MX=${OPTARG} ;;
+        D) OWN_DNS=1 ;;
+        *) dns_option "${OPTION}" "${OPTARG:-}" || usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "${#}" -eq 2 ] || usage
+dns_names "${1}"
+VALUE=${2}
+case "${VALUE}" in *:*) TYPE=${TYPE:-AAAA} ;; *) TYPE=${TYPE:-A} ;; esac
+case "${HOST}" in '' | *[!A-Za-z0-9_.*@-]*) dns_fail "Not a host name: ${HOST}" ;; esac
+case "${TYPE}" in A | AAAA | CNAME | TXT | MX | NS | CAA | SRV) ;; *) dns_fail "Not a record type: ${TYPE}" ;; esac
+[ "${TYPE}" != A ] || echo "${VALUE}" | awk -F . 'NF == 4 { for (i = 1; i <= 4; i++) if ($i !~ /^[0-9]+$/ || $i > 255) exit 1; exit 0 } { exit 1 }' || dns_fail "Not an IPv4 address: ${VALUE}"
+[ -z "${TTL}" ] || dns_number -T "${TTL}"
+[ "${TYPE}" != MX ] || [ "${MX}" != - ] || MX=10
+[ "${MX}" = - ] || dns_number -m "${MX}"
+dns_setup
+NAME=$(dns_lower "${1}")
+if [ -n "${OWN_DNS}" ]; then
+    dns_p_own_dns "${NAME}" || dns_error "${DNS_WHY}"
+    dns_note "${NAME} uses the nameservers of ${DNS_PROVIDER} now"
+fi
+dns_p_point "${NAME}" "${HOST}" "${TYPE}" "${VALUE}" "${TTL}" "${MX}" || dns_error "${DNS_WHY}"
+if [ "${DNS_RESULT}" = set ]; then
+    dns_p_records "${NAME}" > "${DNS_WORK}/records" || dns_error "${DNS_WHY}"
+    awk -F '	' -v h="${HOST}" -v t="${TYPE}" -v v="${VALUE}" 'tolower($1) == tolower(h) && $2 == t && $3 == v { n++ } END { exit n != 1 }' \
+        "${DNS_WORK}/records" || dns_error "${HOST} ${TYPE} ${VALUE} is not in the records of ${NAME} after setting it"
+fi
+echo "${HOST} ${TYPE} ${VALUE} ${DNS_RESULT}"

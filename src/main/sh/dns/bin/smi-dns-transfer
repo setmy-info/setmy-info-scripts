@@ -1,0 +1,71 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+
+usage() {
+    echo "Usage: smi-dns-transfer [-p namecheap|cloudflare] [-e live|sandbox|emulator] [-y] [-f] [-Y YEARS] [-w SECONDS] NAME" >&2
+    exit 1
+}
+
+YES=
+FOLLOW=
+YEARS=1
+while getopts p:e:yfY:w: OPTION; do
+    case "${OPTION}" in
+        y) YES=1 ;;
+        f) FOLLOW=1 ;;
+        Y) YEARS=${OPTARG} ;;
+        w) SMI_DNS_WAIT_MAX=${OPTARG} ;;
+        *) dns_option "${OPTION}" "${OPTARG:-}" || usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "${#}" -eq 1 ] || usage
+dns_names "${1}"
+dns_number -Y "${YEARS}"
+[ -n "${FOLLOW}" ] || [ -n "${SMI_DNS_AUTH_CODE:-}" ] || dns_fail "SMI_DNS_AUTH_CODE is not set, the EPP or auth code of the domain"
+dns_setup
+NAME=$(dns_lower "${1}")
+if [ -n "${FOLLOW}" ]; then
+    dns_p_transfer_find "${NAME}" || dns_error "${DNS_WHY}"
+else
+    dns_p_owned "${NAME}"
+    case "${?}" in
+        0) echo "${NAME} ours"; dns_note "${NAME} is in the account already, nothing to transfer"; exit 0 ;;
+        2) dns_error "${DNS_WHY}" ;;
+    esac
+    dns_check "${NAME}"
+    case "$(dns_state "${NAME}")" in
+        free) dns_error "${NAME} is not registered, there is nothing to transfer; smi-dns-register registers it" ;;
+        error) dns_error "${NAME} could not be checked: $(dns_line "${NAME}" | cut -d ' ' -f 5-)" ;;
+    esac
+    dns_p_transfer_check "${NAME}" "${YEARS}" "${SMI_DNS_AUTH_CODE}" || dns_error "${DNS_WHY}"
+    if [ -z "${YES}" ]; then
+        echo "${NAME} transferable ${DNS_PRICE:--} ${DNS_CURRENCY:--}"
+        dns_note "run again with -y to transfer ${NAME} in, ${DNS_PRICE:-price unknown} ${DNS_CURRENCY:-}"
+        exit 4
+    fi
+    dns_p_transfer_start "${NAME}" "${YEARS}" "${SMI_DNS_AUTH_CODE}" || dns_error "${DNS_WHY}"
+    dns_note "the transfer of ${NAME} started: ${DNS_TRANSFER}"
+fi
+WAITED=0
+LAST=
+while :; do
+    dns_p_transfer_status || { echo "${NAME} unknown"; dns_note "the state of the transfer is not known: ${DNS_WHY}"; exit 5; }
+    [ "${DNS_TTEXT}" = "${LAST}" ] || dns_note "transfer of ${NAME}: ${DNS_TTEXT}"
+    LAST=${DNS_TTEXT}
+    case "${DNS_TSTATE}" in
+        done) echo "${NAME} transferred"; exit 0 ;;
+        failed) dns_error "the transfer of ${NAME} failed: ${DNS_TTEXT}" ;;
+    esac
+    [ "${WAITED}" -lt "${DNS_WAIT_MAX}" ] || break
+    sleep "${DNS_WAIT}"
+    WAITED=$((WAITED + DNS_WAIT))
+done
+echo "${NAME} transferring"
+dns_note "not finished after ${DNS_WAIT_MAX} s, it goes on; follow it with smi-dns-transfer -f ${NAME}"
+exit 5

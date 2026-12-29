@@ -1,0 +1,270 @@
+.TH smi-dns "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns \- look up, check, register, point and transfer domain names, at a registrar: Namecheap or Cloudflare
+.SH SYNOPSIS
+.B smi-dns
+[\fB\-p\fR \fInamecheap\fR|\fIcloudflare\fR] [\fB\-e\fR \fIlive\fR|\fIsandbox\fR|\fIemulator\fR]
+\fBlookup\fR|\fBavailable\fR|\fBcheck\fR|\fBregister\fR|\fBrecords\fR|\fBpoint\fR|\fBtransfer\fR [\fIARGUMENT\fR...]
+.SH DESCRIPTION
+.B smi-dns
+runs the subcommand \fBsmi-dns-\fISUBCOMMAND\fR with the arguments, the way \fBgit\fR runs
+\fBgit-\fISUBCOMMAND\fR; \fB\-p\fR and \fB\-e\fR are passed on as \fBSMI_DNS_PROVIDER\fR and
+\fBSMI_DNS_ENV\fR. Every subcommand also runs on its own and takes \fB\-p\fR and \fB\-e\fR itself.
+.TP
+.B lookup
+Whether names are registered, from DNS, RDAP and whois, without a registrar and its credentials:
+\fBsmi-dns-lookup\fR(1).
+.TP
+.B available
+The lookup first, then the registrar only about the names not found registered:
+\fBsmi-dns-available\fR(1).
+.TP
+.B check
+Whether names are free, with the price: \fBsmi-dns-check\fR(1).
+.TP
+.B register
+Registers the first free name of a list, which costs money: \fBsmi-dns-register\fR(1).
+.TP
+.B records
+The DNS records of a domain: \fBsmi-dns-records\fR(1).
+.TP
+.B point
+Points a host of a domain at an address, keeping the other records: \fBsmi-dns-point\fR(1).
+.TP
+.B transfer
+Transfers a domain in from another registrar, which costs money: \fBsmi-dns-transfer\fR(1).
+.PP
+The requests go to the provider's API with \fBcurl\fR(1), Namecheap's XML read with \fBxmllint\fR(1)
+of libxml2 and Cloudflare's JSON with \fBjq\fR(1). Each provider is a library of its own,
+\fBsmi-dns-namecheap.sh\fR and \fBsmi-dns-cloudflare.sh\fR, next to \fBsmi-dns-common.sh\fR in the lib
+directory, so another provider is one more library.
+.SH OPTIONS
+.TP
+\fB\-p\fR \fIPROVIDER\fR
+\fBnamecheap\fR or \fBnc\fR, \fBcloudflare\fR or \fBcf\fR. Default \fBSMI_DNS_PROVIDER\fR; there is
+no default provider.
+.TP
+\fB\-e\fR \fIENVIRONMENT\fR
+Default \fBSMI_DNS_ENV\fR, else \fBlive\fR:
+.RS
+.TP
+.B live
+The real service, https://api.namecheap.com/xml.response or https://api.cloudflare.com/client/v4.
+.TP
+.B sandbox
+The provider's test service: https://api.sandbox.namecheap.com/xml.response, with an account and an
+API key of its own; at Cloudflare the real API with the registrar under
+\fB/accounts/\fIID\fB/registrar-sandbox\fR instead of \fBregistrar\fR, zones and DNS records being
+real.
+.TP
+.B emulator
+The emulators of the project emulators, port 8600 for Namecheap and 8601 for Cloudflare on
+\fBSMI_DNS_EMULATOR_HOST\fR, as the hosts and ports convention places them on
+\fBemulators.\fISUFFIX\fR. Their open credentials are the defaults of the settings below.
+.RE
+.SH ENVIRONMENT
+Credentials come from the environment only, never from options, which the process list shows. They
+go to \fBcurl\fR in its configuration on standard input, so they are neither in its arguments nor in
+a message; Namecheap's are sent in a POST form, not in the URL.
+.TP
+.B NAMECHEAP_API_USER, NAMECHEAP_API_KEY
+The API user and key of the Namecheap account, or of its sandbox account; the API access has to be
+turned on in the account.
+.TP
+.B NAMECHEAP_USER_NAME
+The user the commands act for, default \fBNAMECHEAP_API_USER\fR.
+.TP
+.B NAMECHEAP_CLIENT_IP
+The IPv4 address the requests come from, which has to be whitelisted in the account.
+.TP
+.B CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+An API token with only the permissions needed, and the account id. Checking needs Registrar Domains
+Read, registering and transferring Registrar Domains Admin, the sandbox Registrar Sandbox Domains
+Admin, zones Zone Read and Zone Edit, records DNS Read and DNS Write.
+.TP
+.B NAMECHEAP_API_URL, CLOUDFLARE_API_URL
+Another address of the API, which overrides that of \fB\-e\fR.
+.TP
+.B SMI_DNS_EMULATOR_HOST
+The host of the emulators, default 127.0.0.1.
+.TP
+.B SMI_DNS_TIMEOUT
+Seconds a request may take, default 60.
+.TP
+.B SMI_DNS_WAIT, SMI_DNS_WAIT_MAX
+Seconds between two questions while a registration or a transfer goes on, default 5, and how long to
+go on asking, default 600; \fB\-w\fR of the subcommands sets the second.
+.TP
+.B SMI_DNS_CONTACTS
+The contacts file of a Namecheap registration, see \fBsmi-dns-register\fR(1).
+.TP
+.B SMI_DNS_AUTH_CODE
+The EPP or auth code of a transfer, see \fBsmi-dns-transfer\fR(1).
+.SH REQUESTS
+A reading request is asked again after no answer or an HTTP 5xx, three times with waits of one and two
+seconds. An order, a registration, a transfer or a change of records, is never sent again blindly:
+what happened is looked up first. A rate limit, Namecheap's HTTP 405 or Cloudflare's 429 with its
+\fBretry-after\fR, is reported and ends the command.
+.SH EXIT STATUS
+The same for every subcommand:
+.TP
+.B 0
+Done; for \fBcheck\fR, every name is free.
+.TP
+.B 1
+A usage error or a missing setting, before any request.
+.TP
+.B 2
+The provider refused or failed, or did not answer; its number and text are in the message.
+.TP
+.B 3
+Not free: \fBcheck\fR found a name that is not, \fBregister\fR none that is.
+.TP
+.B 4
+It would cost money and \fB\-y\fR was not given: what would be done, with the price, is printed.
+.TP
+.B 5
+Not finished: a registration or a transfer goes on, needs an action of the account owner, or whether
+it happened is not known.
+.SH EXAMPLES
+.SS "Try it out"
+.PP
+Against the emulators, which need no account; the emulator answers with its open credentials:
+.RS 4
+.nf
+smi-dns -p namecheap -e emulator check qa-free.com taken-shop.com
+qa-free.com free 14.18 USD -
+taken-shop.com taken - - -
+.fi
+.RE
+.PP
+Set the provider and the environment once for a shell, and reset the emulator between tries:
+.RS 4
+.nf
+export SMI_DNS_PROVIDER=cloudflare SMI_DNS_ENV=emulator
+curl -s -X POST http://127.0.0.1:8601/_emulator/reset
+smi-dns check qa-free.com
+.fi
+.RE
+.PP
+The emulators on another host, \fBemulators.\fISUFFIX\fR by the hosts and ports convention:
+.RS 4
+.nf
+SMI_DNS_EMULATOR_HOST=emulators.example.com smi-dns -p nc -e emulator check qa-free.com
+.fi
+.RE
+.PP
+The whole test set of the emulators against both, or one provider, from the source tree; it resets
+the emulators before each case:
+.RS 4
+.nf
+sh src/main/sh/qa/test-smi-dns.sh
+sh src/main/sh/qa/test-smi-dns.sh cloudflare
+.fi
+.RE
+.SS "Sandbox"
+.PP
+Namecheap's sandbox, with an account made at sandbox.namecheap.com, the API turned on and the public
+IPv4 address of this host whitelisted there; the key is read without showing it:
+.RS 4
+.nf
+export NAMECHEAP_API_USER=myuser NAMECHEAP_CLIENT_IP=198.51.100.7
+read -rs NAMECHEAP_API_KEY && export NAMECHEAP_API_KEY
+smi-dns -p namecheap -e sandbox check my-new-shop.com
+smi-dns -p namecheap -e sandbox register -y my-new-shop.com
+.fi
+.RE
+.PP
+Cloudflare's registrar sandbox, with a token of the Registrar Sandbox Domains Admin permission; zones
+and DNS records are real ones of the account:
+.RS 4
+.nf
+export CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef
+read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
+smi-dns -p cloudflare -e sandbox check my-new-shop.com
+.fi
+.RE
+.SS "Live"
+.PP
+The real service is the default. Look the wished names up first, without a registrar, then ask it only
+about the likely free ones, see what the first free one costs, and register it:
+.RS 4
+.nf
+smi-dns lookup my-shop.com my-shop.net my-shop.eu
+smi-dns -p namecheap available my-shop.com my-shop.net my-shop.eu
+smi-dns -p namecheap register my-shop.com my-shop.net my-shop.eu
+smi-dns -p namecheap register -y my-shop.com my-shop.net my-shop.eu
+.fi
+.RE
+.PP
+Register the first free name of a list and point it and its www at the web server:
+.RS 4
+.nf
+NAME=$(smi-dns -p cf register -y shop-one.com shop-two.com | cut -d ' ' -f 1)
+smi-dns -p cf point "${NAME}" 192.0.2.10
+smi-dns -p cf point -n www -t CNAME "${NAME}" "${NAME}"
+.fi
+.RE
+.PP
+The exit status in a script:
+.RS 4
+.nf
+smi-dns -p namecheap register -y "$@"
+case $? in
+    0) echo "registered, or one of them is ours already" ;;
+    3) echo "none of them is free" ;;
+    4) echo "needs -y" ;;
+    5) echo "not finished: look at the account before trying again" ;;
+    *) echo "failed" ;;
+esac
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+No provider, an unknown environment, a missing credential: exit 1, before any request:
+.RS 4
+.nf
+smi-dns check qa-free.com
+smi-dns -p namecheap -e test check qa-free.com
+env -u NAMECHEAP_API_KEY smi-dns -p namecheap check qa-free.com
+.fi
+.RE
+.PP
+The provider refuses or does not answer: exit 2, with the provider's number and text, never the
+credential. On the emulator, a wrong key, an emulator that does not answer, a rate limit, a provider
+down and a provider too slow for \fBSMI_DNS_TIMEOUT\fR:
+.RS 4
+.nf
+NAMECHEAP_API_KEY=wrong smi-dns -p nc -e emulator check qa-free.com
+SMI_DNS_EMULATOR_HOST=127.0.0.2 smi-dns -p nc -e emulator check qa-free.com
+curl -s -X PUT http://127.0.0.1:8600/_emulator/cases/rate-limit \\
+     -H 'Content-Type: application/json' -d '{"enabled": true}'
+smi-dns -p nc -e emulator check qa-free.com
+curl -s -X PUT http://127.0.0.1:8600/_emulator/cases/provider-down \\
+     -H 'Content-Type: application/json' -d '{"enabled": true}'
+smi-dns -p nc -e emulator check qa-free.com
+curl -s -X PUT http://127.0.0.1:8600/_emulator/cases/provider-slow \\
+     -H 'Content-Type: application/json' -d '{"enabled": true}'
+SMI_DNS_TIMEOUT=2 smi-dns -p nc -e emulator check qa-free.com
+.fi
+.RE
+.SH FILES
+.TP
+.B src/main/sh/qa/test-smi-dns.sh
+In the source tree, the test cases of the emulators' docs/client-test-cases.md run against running
+emulators for both providers.
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns-lookup (1),
+.BR smi-dns-available (1),
+.BR smi-dns-check (1),
+.BR smi-dns-register (1),
+.BR smi-dns-records (1),
+.BR smi-dns-point (1),
+.BR smi-dns-transfer (1),
+.BR curl (1),
+.BR jq (1),
+.BR xmllint (1)

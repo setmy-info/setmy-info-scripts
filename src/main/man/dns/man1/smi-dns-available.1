@@ -1,0 +1,112 @@
+.TH smi-dns-available "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-available \- check domain names, asking the registrar only about those not found registered
+.SH SYNOPSIS
+.B smi-dns-available
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] \fINAME\fR...
+.SH DESCRIPTION
+.B smi-dns-available
+looks each \fINAME\fR up first as \fBsmi-dns-lookup\fR(1) does, in DNS, RDAP and whois. A name found
+registered there is certainly not free: it is printed as \fBtaken\fR, with the source in the note,
+and the registrar is not asked about it. The other names, likely free or unknown, are checked at the
+registrar as \fBsmi-dns-check\fR(1) does, which decides whether they can be registered and at which
+price, and the lookup is added to the note.
+.PP
+The output, the states and the exit status are those of \fBsmi-dns-check\fR(1). A name found
+registered in the lookup is \fBtaken\fR even when it is in the account; \fBsmi-dns-check\fR(1) tells
+\fBours\fR from \fBtaken\fR.
+.PP
+It saves requests to the registrar, whose limits are low, Namecheap's some 20 a minute, for long
+lists of wished names of which most are taken.
+.PP
+\fB\-p\fR, \fB\-e\fR and the settings of the registrar are those of \fBsmi-dns\fR(1), those of the
+lookup in \fBsmi-dns-lookup\fR(1). The lookup always asks the real internet.
+.SH EXAMPLES
+.PP
+The examples run against the emulators of the project emulators, which have to be running; a
+health check answers when they are. Set the provider and the environment once:
+.RS 4
+.nf
+curl -s http://127.0.0.1:8600/actuator/health
+curl -s http://127.0.0.1:8601/actuator/health
+export SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap
+.fi
+.RE
+.PP
+An example changes the state of the emulator, a registered name is \fBours\fR afterwards, so
+reset it before each one; use 8601 with \fBSMI_DNS_PROVIDER=cloudflare\fR. The control API is only for
+trying out and tests: the commands never use it.
+.RS 4
+.nf
+curl -s -X POST http://127.0.0.1:8600/_emulator/reset
+.fi
+.RE
+.SS "Try it out"
+.PP
+The lookup asks the real internet also with the emulator. premium-shop.com is registered there, so the
+registrar is not asked about it; qa-free.com is not, so the emulator is asked and gives the price;
+exit 3, as one is not free:
+.RS 4
+.nf
+smi-dns-available premium-shop.com qa-free.com
+premium-shop.com taken - - lookup dns: delegated to ns2.sedoparking.com. ns1.sedoparking.com.
+qa-free.com free 14.18 USD lookup free dns,rdap,whois
+.fi
+.RE
+.PP
+Every name free; exit 0:
+.RS 4
+.nf
+smi-dns-available qa-free.com my-second-shop.com
+.fi
+.RE
+.PP
+The registrar decides about names the lookup finds free: ours, taken, premium or unsupported at the
+emulator, which the real internet does not know:
+.RS 4
+.nf
+smi-dns-available qa-site.com taken-shop.com shop.nosuchtld
+qa-site.com ours - - lookup free dns,rdap,whois
+taken-shop.com taken - - lookup free dns,rdap,whois
+shop.nosuchtld unsupported - - TLD is not supported in API; lookup free dns,whois
+.fi
+.RE
+.PP
+A name the registrar could not check is error, exit 2, the others still checked:
+.RS 4
+.nf
+smi-dns-available qa-check-error.com qa-free.com
+.fi
+.RE
+.SS "Live"
+.PP
+A long list of wished names of which most are taken costs few requests to the registrar:
+.RS 4
+.nf
+smi-dns-available -p namecheap $(cat wished-names.txt) | grep ' free '
+.fi
+.RE
+.PP
+Then register the best of the free ones:
+.RS 4
+.nf
+smi-dns-register -p namecheap -y my-shop.com my-shop.net
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+No provider or no whois: exit 1. Without whois the lookup can go on with DNS and RDAP:
+.RS 4
+.nf
+smi-dns-available qa-free.com
+SMI_DNS_LOOKUP_SOURCES="dns rdap" smi-dns-available -p namecheap qa-free.com
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-available bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-lookup (1),
+.BR smi-dns-check (1)

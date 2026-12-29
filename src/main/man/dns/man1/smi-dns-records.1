@@ -1,0 +1,107 @@
+.TH smi-dns-records "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-records \- print the DNS records of a domain at a registrar
+.SH SYNOPSIS
+.B smi-dns-records
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] \fINAME\fR
+.SH DESCRIPTION
+.B smi-dns-records
+prints the records of the domain \fINAME\fR, one a line, the fields separated by tabs:
+.PP
+.nf
+\fIHOST TYPE VALUE TTL MX_PREFERENCE\fR
+.fi
+.PP
+\fIHOST\fR is \fB@\fR for the domain itself, \fIMX_PREFERENCE\fR \fB-\fR for other types than MX, and
+the value of a TXT record may have spaces. At Cloudflare a TTL of 1 is automatic.
+.PP
+A domain without records prints nothing, says so on standard error and exits with 0. At Namecheap a
+domain that does not use Namecheap's nameservers has no records there, error 2030288; at Cloudflare
+the domain needs a zone in the account, and a zone whose nameservers are not changed yet is reported
+as pending.
+.PP
+\fB\-p\fR, \fB\-e\fR, the settings and the exit status are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+The examples run against the emulators of the project emulators, which have to be running; a
+health check answers when they are. Set the provider and the environment once:
+.RS 4
+.nf
+curl -s http://127.0.0.1:8600/actuator/health
+curl -s http://127.0.0.1:8601/actuator/health
+export SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap
+.fi
+.RE
+.PP
+An example changes the state of the emulator, a registered name is \fBours\fR afterwards, so
+reset it before each one; use 8601 with \fBSMI_DNS_PROVIDER=cloudflare\fR. The control API is only for
+trying out and tests: the commands never use it.
+.RS 4
+.nf
+curl -s -X POST http://127.0.0.1:8600/_emulator/reset
+.fi
+.RE
+.SS "Try it out"
+.PP
+The records of a domain, tab-separated:
+.RS 4
+.nf
+smi-dns-records qa-site.com
+@       A       192.0.2.10      300     -
+www     CNAME   qa-site.com.    1800    -
+.fi
+.RE
+.PP
+Only the A records of the domain itself, with the fields cut:
+.RS 4
+.nf
+smi-dns-records qa-site.com | awk -F '\et' '$1 == "@" && $2 == "A" { print $3 }'
+.fi
+.RE
+.PP
+A domain without records: nothing on standard output, a note on standard error, exit 0:
+.RS 4
+.nf
+smi-dns-records qa-no-ip.com
+.fi
+.RE
+.PP
+At Cloudflare, a TTL of 1 is automatic, and a zone whose nameservers are not changed yet is reported
+as pending:
+.RS 4
+.nf
+export SMI_DNS_PROVIDER=cloudflare
+curl -s -X POST http://127.0.0.1:8601/_emulator/reset
+smi-dns-records qa-site.com
+smi-dns-records qa-pending-zone.com
+.fi
+.RE
+.SS "When something is wrong"
+.PP
+At Namecheap, a domain on other nameservers has no records there, error 2030288, exit 2;
+\fBsmi-dns-point\fR(1) \fB\-D\fR moves it:
+.RS 4
+.nf
+smi-dns-records qa-other-dns.com
+.fi
+.RE
+.PP
+A domain that is not in the account: exit 2:
+.RS 4
+.nf
+smi-dns-records taken-shop.com
+.fi
+.RE
+.SS "Live"
+.RS 4
+.nf
+smi-dns-records -p cloudflare my-shop.com
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-records bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-point (1)

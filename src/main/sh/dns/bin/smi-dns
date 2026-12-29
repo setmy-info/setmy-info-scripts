@@ -1,0 +1,24 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+usage() {
+    echo "Usage: smi-dns [-p namecheap|cloudflare] [-e live|sandbox|emulator] lookup|available|check|register|records|point|transfer [ARGUMENT ...]" >&2
+    exit 1
+}
+
+while getopts p:e: OPTION; do
+    case "${OPTION}" in
+        p) SMI_DNS_PROVIDER=${OPTARG}; export SMI_DNS_PROVIDER ;;
+        e) SMI_DNS_ENV=${OPTARG}; export SMI_DNS_ENV ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "${#}" -gt 0 ] || usage
+case "${1}" in lookup | available | check | register | records | point | transfer) ;; *) usage ;; esac
+SUBCOMMAND=smi-dns-${1}
+shift
+DIR=$(cd "$(dirname "${0}")" && pwd)
+[ ! -x "${DIR}/${SUBCOMMAND}" ] || exec "${DIR}/${SUBCOMMAND}" "$@"
+exec "${SUBCOMMAND}" "$@"

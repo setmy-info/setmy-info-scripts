@@ -4,7 +4,7 @@ smi-dns \- look up, check, register, point and transfer domain names, at a regis
 .SH SYNOPSIS
 .B smi-dns
 [\fB\-p\fR \fInamecheap\fR|\fIcloudflare\fR] [\fB\-e\fR \fIlive\fR|\fIsandbox\fR|\fIemulator\fR]
-\fBlookup\fR|\fBavailable\fR|\fBcheck\fR|\fBregister\fR|\fBrecords\fR|\fBpoint\fR|\fBtransfer\fR [\fIARGUMENT\fR...]
+\fBlookup\fR|\:\fBavailable\fR|\:\fBcheck\fR|\:\fBtlds\fR|\:\fBprices\fR|\:\fBbalance\fR|\:\fBquote\fR|\:\fBregister\fR|\:\fBlist\fR|\:\fBinfo\fR|\:\fBrecords\fR|\:\fBpoint\fR|\:\fBtransfer\fR [\fIARGUMENT\fR...]
 .SH DESCRIPTION
 .B smi-dns
 runs the subcommand \fBsmi-dns-\fISUBCOMMAND\fR with the arguments, the way \fBgit\fR runs
@@ -22,8 +22,26 @@ The lookup first, then the registrar only about the names not found registered:
 .B check
 Whether names are free, with the price: \fBsmi-dns-check\fR(1).
 .TP
+.B tlds
+The TLDs that can be registered, and for how many years: \fBsmi-dns-tlds\fR(1).
+.TP
+.B prices
+The price list: \fBsmi-dns-prices\fR(1).
+.TP
+.B balance
+The money of the account: \fBsmi-dns-balance\fR(1).
+.TP
+.B quote
+What a name costs in total and whether it can be registered now: \fBsmi-dns-quote\fR(1).
+.TP
 .B register
 Registers the first free name of a list, which costs money: \fBsmi-dns-register\fR(1).
+.TP
+.B list
+The domains of the account: \fBsmi-dns-list\fR(1).
+.TP
+.B info
+One domain of the account, its expiry and nameservers: \fBsmi-dns-info\fR(1).
 .TP
 .B records
 The DNS records of a domain: \fBsmi-dns-records\fR(1).
@@ -126,6 +144,34 @@ It would cost money and \fB\-y\fR was not given: what would be done, with the pr
 .B 5
 Not finished: a registration or a transfer goes on, needs an action of the account owner, or whether
 it happened is not known.
+.SH "SELLING A NAME"
+The sequence when a customer pays for the name, the payment itself being the business of the caller:
+.IP 1. 4
+\fBsmi-dns quote \fINAME\fR: exit 0, and the customer is shown \fBtotal\fR with what we add to it.
+.IP 2. 4
+The customer accepts and pays through the payment gateway.
+.IP 3. 4
+\fBsmi-dns register \-y \-M \fITOTAL NAME\fR, with one name, the one paid for. The exit status decides:
+.RS
+.TP
+.B 0
+Registered: finalize the payment. \fINAME \fBours\fR instead of \fBregistered\fR means that it was in the
+account before this run: nothing was bought now.
+.TP
+.B 1, 2, 3
+Not registered and nothing was charged: give the money back. 3 is taken meanwhile or dearer than
+\fITOTAL\fR.
+.TP
+.B 5
+Not known yet: do neither. Ask with \fBsmi-dns register \-f \fINAME\fR later, again until it is not 5;
+when it stays so, a person looks at the account of the registrar.
+.RE
+.IP 4. 4
+\fBsmi-dns info \fINAME\fR, then \fBsmi-dns point \fINAME ADDRESS\fR.
+.PP
+Where the gateway can reserve an amount and charge it later, reserve in step 2 and charge or release
+in step 3, and no money has to be sent back. A program killed with SIGKILL, or a machine that went down,
+in step 3 is the same as 5.
 .SH EXAMPLES
 .SS "Try it out"
 .PP
@@ -206,6 +252,20 @@ smi-dns -p cf point -n www -t CNAME "${NAME}" "${NAME}"
 .fi
 .RE
 .PP
+A name for a customer: the price, the order for not more than that price, and what follows from it:
+.RS 4
+.nf
+TOTAL=$(smi-dns quote my-shop.com | awk '$1 == "total" { print $2 }')
+# ... the customer accepts and pays ...
+smi-dns register -y -M "${TOTAL}" my-shop.com
+case $? in
+    0) echo "finalize the payment" ;;
+    5) echo "wait, then: smi-dns register -f my-shop.com" ;;
+    *) echo "give the money back" ;;
+esac
+.fi
+.RE
+.PP
 The exit status in a script:
 .RS 4
 .nf
@@ -261,7 +321,13 @@ Report smi-dns bugs to info@setmy.info
 .BR smi-dns-lookup (1),
 .BR smi-dns-available (1),
 .BR smi-dns-check (1),
+.BR smi-dns-tlds (1),
+.BR smi-dns-prices (1),
+.BR smi-dns-balance (1),
+.BR smi-dns-quote (1),
 .BR smi-dns-register (1),
+.BR smi-dns-list (1),
+.BR smi-dns-info (1),
 .BR smi-dns-records (1),
 .BR smi-dns-point (1),
 .BR smi-dns-transfer (1),

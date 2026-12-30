@@ -10,7 +10,9 @@ smi-dns-point \- point a host of a domain at an address, keeping the other DNS r
 makes \fIVALUE\fR the one record of \fITYPE\fR of the host \fIHOST\fR of the domain \fINAME\fR, and
 prints \fIHOST TYPE VALUE\fR \fBset\fR, or \fBunchanged\fR when it was so already, which is not an
 error. Records of that host and type with other values are replaced, so a domain that pointed at
-another server points at this one only. Every other record stays: Namecheap's domains.dns.setHosts
+another server points at this one only. An address, an alias (CNAME) and a
+redirect (URL) of one host exclude each other, so at Namecheap the new one replaces those too, such as the
+parking page a new domain has. Every other record stays: Namecheap's domains.dns.setHosts
 replaces all records of a domain, so they are read first and sent back with the new one, their TTL,
 MX preference and the e-mail type of the domain included; at Cloudflare the one record is changed. Namecheap keeps MX
 records only with the e-mail type MX, so an MX record makes it MX, which ends Namecheap's e-mail

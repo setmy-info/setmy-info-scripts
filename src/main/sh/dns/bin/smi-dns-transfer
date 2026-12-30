@@ -13,7 +13,7 @@ usage() {
 
 YES=
 FOLLOW=
-YEARS=1
+YEARS=
 while getopts p:e:yfY:w: OPTION; do
     case "${OPTION}" in
         y) YES=1 ;;
@@ -26,7 +26,7 @@ done
 shift $((OPTIND - 1))
 [ "${#}" -eq 1 ] || usage
 dns_names "${1}"
-dns_number -Y "${YEARS}"
+[ -z "${YEARS}" ] || dns_number -Y "${YEARS}"
 [ -n "${FOLLOW}" ] || [ -n "${SMI_DNS_AUTH_CODE:-}" ] || dns_fail "SMI_DNS_AUTH_CODE is not set, the EPP or auth code of the domain"
 dns_setup
 NAME=$(dns_lower "${1}")
@@ -49,7 +49,7 @@ else
         dns_note "run again with -y to transfer ${NAME} in, ${DNS_PRICE:-price unknown} ${DNS_CURRENCY:-}"
         exit 4
     fi
-    dns_p_transfer_start "${NAME}" "${YEARS}" "${SMI_DNS_AUTH_CODE}" || dns_error "${DNS_WHY}"
+    dns_p_transfer_start "${NAME}" "${YEARS:-${DNS_TRANSFER_YEARS:-1}}" "${SMI_DNS_AUTH_CODE}" || dns_error "${DNS_WHY}"
     dns_note "the transfer of ${NAME} started: ${DNS_TRANSFER}"
 fi
 WAITED=0

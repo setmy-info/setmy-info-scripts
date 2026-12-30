@@ -1,0 +1,60 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+
+usage() {
+    echo "Usage: smi-dns-quote [-p namecheap|cloudflare] [-e live|sandbox|emulator] [-Y YEARS] NAME" >&2
+    exit 1
+}
+
+DNS_YEARS=
+while getopts p:e:Y: OPTION; do
+    case "${OPTION}" in
+        Y) DNS_YEARS=${OPTARG}; dns_number -Y "${DNS_YEARS}" ;;
+        *) dns_option "${OPTION}" "${OPTARG:-}" || usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ "${#}" -eq 1 ] || usage
+dns_names "${1}"
+dns_setup
+dns_check "${1}"
+dns_check_free_ours
+read -r NAME STATE TOTAL CURRENCY NOTE << END
+$(dns_line "$(dns_lower "${1}")")
+END
+[ "${STATE:-error}" != error ] || dns_error "${1} could not be checked: ${NOTE:-no answer for this name}"
+if [ "${STATE}" != free ]; then
+    echo "name ${NAME}"
+    echo "state ${STATE}"
+    [ "${TOTAL}" = - ] || printf 'total %s\ncurrency %s\n' "${TOTAL}" "${CURRENCY}"
+    [ "${NOTE:--}" = - ] || dns_note "${NAME}: ${NOTE}"
+    exit 3
+fi
+dns_p_years "${NAME}" || dns_error "${NAME}: ${DNS_WHY}"
+dns_p_ready "${NAME}" || dns_error "${DNS_WHY}"
+[ "${TOTAL}" != - ] || dns_error "${NAME} is free, but ${NOTE}"
+DNS_RENEWAL=
+dns_p_renewal "${NAME}" || dns_error "${DNS_WHY}"
+AFFORDABLE=-
+if [ "${DNS_PROVIDER}" = namecheap ]; then
+    AFFORDABLE=yes
+    dns_p_funds "${TOTAL}" || { [ -n "${DNS_AVAILABLE:-}" ] && AFFORDABLE=no; } || dns_error "${DNS_WHY}"
+fi
+cat << END
+name ${NAME}
+state free
+years ${DNS_NAME_YEARS}
+total ${TOTAL}
+currency ${CURRENCY}
+renewal ${DNS_RENEWAL:--}
+min_years ${DNS_MIN_YEARS}
+max_years ${DNS_MAX_YEARS}
+balance ${DNS_AVAILABLE:--}
+affordable ${AFFORDABLE}
+END
+[ "${AFFORDABLE}" != no ] || dns_error "${DNS_WHY}"

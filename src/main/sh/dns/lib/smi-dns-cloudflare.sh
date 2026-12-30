@@ -4,6 +4,7 @@ DNS_P_CHECK_MAX=20
 
 dns_p_setup() {
     command -v jq > /dev/null 2>&1 || dns_fail "Missing command: jq"
+    [ "${DNS_YEARS:-1}" -eq 1 ] || dns_fail "Cloudflare registers for one year, -Y ${DNS_YEARS} is not supported"
     CF_REGISTRAR=registrar
     case "${DNS_ENV}" in
         live) CF_API=https://api.cloudflare.com/client/v4 ;;
@@ -62,11 +63,86 @@ cf_json_names() {
 dns_p_check() {
     cf_api POST "${CF_REG}/domain-check" --data "$(cf_json_names "$@")" || return 1
     cf_r '.result.domains[] | [.name, (if .registrable then "free" elif (.reason == "domain_premium" or .tier == "premium") then "premium"
-        elif .reason == "extension_not_supported" then "unsupported" else "taken" end),
+        elif ((.reason // "") | startswith("extension_")) then "unsupported" else "taken" end),
         (.pricing.registration_cost // "-"), (.pricing.currency // "-"), (.reason // "-")] | join(" ")' > "${DNS_WORK}/rows"
     while read -r CF_NAME CF_STATE CF_PRICE CF_CURRENCY CF_REASON; do
         dns_add "$(dns_lower "${CF_NAME}")" "${CF_STATE}" "${CF_PRICE}" "${CF_CURRENCY}" "${CF_REASON}"
     done < "${DNS_WORK}/rows"
+}
+
+dns_p_years() {
+    DNS_NAME_YEARS=1
+    DNS_MIN_YEARS=1
+    DNS_MAX_YEARS=1
+}
+
+dns_p_ready() {
+    return 0
+}
+
+dns_p_balance() {
+    DNS_WHY="Cloudflare has no balance, it charges the payment method of the account"
+    return 1
+}
+
+dns_p_renewal() {
+    cf_api POST "${CF_REG}/domain-check" --data "$(cf_json_names "${1}")" || return 1
+    DNS_RENEWAL=$(cf_r '.result.domains[0].pricing.renewal_cost // empty')
+}
+
+cf_extensions() {
+    [ "${#}" -gt 0 ] || { DNS_WHY="Cloudflare has no list of its TLDs: name the TLDs to ask about"; return 1; }
+    : > "${DNS_WORK}/extensions"
+    dns_tld_args "$@" | sed 's/^/smi-7f3k9q2x./' > "${DNS_WORK}/probes"
+    while [ -s "${DNS_WORK}/probes" ]; do
+        cf_api POST "${CF_REG}/domain-check" --data "$(cf_json_names $(head -n "${DNS_P_CHECK_MAX}" "${DNS_WORK}/probes"))" || return 1
+        cf_r '.result.domains[] | [(.name | sub("^smi-7f3k9q2x[.]"; "")),
+            (if ((.reason // "") | startswith("extension_")) then "no" else "yes" end),
+            (.pricing.registration_cost // "-"), (.pricing.renewal_cost // "-"), (.pricing.currency // "-")] | join(" ")' >> "${DNS_WORK}/extensions"
+        sed -i "1,${DNS_P_CHECK_MAX}d" "${DNS_WORK}/probes"
+    done
+}
+
+dns_p_tlds() {
+    cf_extensions "$@" || return 1
+    awk '{ print $1, $2, ($2 == "yes" ? "1 1" : "- -"), "-" }' "${DNS_WORK}/extensions"
+}
+
+dns_p_prices() {
+    cf_extensions "$@" || return 1
+    awk '{ print $1, ($2 == "yes" ? 1 : "-"), $3, $4, "-", $5 }' "${DNS_WORK}/extensions"
+}
+
+cf_domains() {
+    jq -r --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${1}"' | [.domain_name,
+        (if (.expires_at // "9") < $now then "expired" else (.status // "-") end), ((.created_at // "-")[0:10]), ((.expires_at // "-")[0:10]),
+        (if .locked then "yes" else "no" end), (if .auto_renew then "yes" else "no" end)] | join(" ")' "${DNS_WORK}/body"
+}
+
+dns_p_list() {
+    CF_CURSOR=
+    while :; do
+        cf_api GET "${CF_REG}/registrations?per_page=50&sort_by=name${CF_CURSOR:+&cursor=${CF_CURSOR}}" || return 1
+        cf_domains '.result[]'
+        CF_CURSOR=$(cf_r '.result_info.cursor // empty | @uri')
+        [ -n "${CF_CURSOR}" ] || return 0
+    done
+}
+
+dns_p_info() {
+    dns_p_owned "${1}" || return "${?}"
+    cf_domains .result > "${DNS_WORK}/domain"
+    cf_api GET "/zones?name=${1}" || return 2
+    [ "$(cf_r '.result[0].status // empty')" = active ] && DNS_OWN=yes || DNS_OWN=no
+    DNS_SERVERS=$(cf_r '(.result[0].name_servers // []) | join(" ")')
+}
+
+dns_p_order() {
+    if ! cf_api GET "${CF_REG}/registrations/${1}/registration-status"; then
+        [ "${DNS_CODE}" = 404 ] && return 3
+        return 5
+    fi
+    cf_follow "${CF_REG}/registrations/${1}/registration-status" "${DNS_WAIT_MAX}"
 }
 
 dns_p_owned() {
@@ -103,7 +179,6 @@ cf_follow() {
 }
 
 dns_p_register() {
-    [ "${2}" = 1 ] || { DNS_WHY="Cloudflare registers for one year, -Y ${2} is not supported"; return 9; }
     cf_send POST "${CF_REG}/registrations" --data "$(jq -nc --arg d "${1}" '{domain_name: $d}')"
     CF_RESULT=${?}
     if [ "${CF_RESULT}" -eq 0 ]; then
@@ -111,8 +186,8 @@ dns_p_register() {
         return ${?}
     fi
     case "${DNS_CODE}" in
-        000) [ "${DNS_CURL_EXIT}" -eq 28 ] && return 6; return 9 ;;
-        5??) return 6 ;;
+        000) dns_not_sent && return 9; return 6 ;;
+        5?? | 2??) return 6 ;;
         400 | 409 | 422) case "${DNS_WHY}" in *domain_unavailable*) return 3 ;; esac; return 2 ;;
         402) return 2 ;;
     esac

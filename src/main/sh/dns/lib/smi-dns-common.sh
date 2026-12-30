@@ -30,6 +30,45 @@ dns_number() {
     esac
 }
 
+# The check of a provider can say free for a while after we have registered a name; the account knows.
+dns_check_free_ours() {
+    cp "${DNS_WORK}/check" "${DNS_WORK}/checked"
+    while read -r DNS_NAME DNS_STATE DNS_REST; do
+        [ "${DNS_STATE}" = free ] || continue
+        dns_p_owned "${DNS_NAME}"
+        case "${?}" in
+            0) sed -i "s/^$(dns_re "${DNS_NAME}") free .*/${DNS_NAME} ours - - -/" "${DNS_WORK}/check" ;;
+            1) ;;
+            *)
+                sed -i "/^$(dns_re "${DNS_NAME}") /d" "${DNS_WORK}/check"
+                dns_add "${DNS_NAME}" error - - "not known whether it is in the account: ${DNS_WHY}" ;;
+        esac
+    done < "${DNS_WORK}/checked"
+}
+
+dns_lower_lines() {
+    tr 'A-Z' 'a-z'
+}
+
+dns_amount() {
+    echo "${2}" | grep -Eq '^[0-9]+([.][0-9]+)?$' || dns_fail "${1} is not an amount: ${2}"
+}
+
+dns_tlds() {
+    for DNS_NAME in "$@"; do
+        case "${DNS_NAME#.}" in
+            '' | *[!A-Za-z0-9.-]* | .* | *. | *..* | -*) dns_fail "Not a TLD: ${DNS_NAME}" ;;
+        esac
+    done
+}
+
+dns_tld_args() {
+    for DNS_NAME in "$@"; do
+        dns_lower "${DNS_NAME#.}"
+        echo
+    done
+}
+
 dns_setup() {
     dns_setup_base
     case "${SMI_DNS_PROVIDER:-}" in
@@ -111,6 +150,11 @@ dns_read() {
     done
 }
 
+dns_not_sent() {
+    case "${DNS_CURL_EXIT}" in 5 | 6 | 7 | 35 | 60) return 0 ;; esac
+    return 1
+}
+
 dns_why_http() {
     case "${DNS_CODE}" in
         000) echo "no answer from ${DNS_URL}: $(tr -d '\r' < "${DNS_WORK}/curl.err" | tail -n 1)" ;;
@@ -143,7 +187,13 @@ dns_check() {
     while read -r DNS_NAME DNS_STATE DNS_REST; do
         [ "${DNS_STATE}" = taken ] || continue
         dns_p_owned "${DNS_NAME}"
-        [ "${?}" -ne 0 ] || sed -i "s/^$(dns_re "${DNS_NAME}") taken /${DNS_NAME} ours /" "${DNS_WORK}/check"
+        case "${?}" in
+            0) sed -i "s/^$(dns_re "${DNS_NAME}") taken /${DNS_NAME} ours /" "${DNS_WORK}/check" ;;
+            1) ;;
+            *)
+                sed -i "/^$(dns_re "${DNS_NAME}") /d" "${DNS_WORK}/check"
+                dns_add "${DNS_NAME}" error - - "taken, but not known whether by us: ${DNS_WHY}" ;;
+        esac
     done < "${DNS_WORK}/checked"
 }
 

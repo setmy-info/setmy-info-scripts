@@ -1,0 +1,83 @@
+.TH smi-dns-quote "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-quote \- what registering a domain name costs in total, for the decision to go on or not
+.SH SYNOPSIS
+.B smi-dns-quote
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fB\-Y\fR \fIYEARS\fR] \fINAME\fR
+.SH DESCRIPTION
+.B smi-dns-quote
+checks the name and prints everything needed to decide, each line a key and its value:
+.TP
+.B name, state
+\fBfree\fR, or why not: \fBours\fR, \fBtaken\fR, \fBpremium\fR, \fBunsupported\fR. Of a name that is not free only
+these are printed, with the price of a premium name; exit 3.
+.TP
+.B years
+For how long: \fB\-Y\fR, default the least of the TLD.
+.TP
+.B total, currency
+What the registrar charges for all those years, fees in it. Our own margin, taxes and the exchange
+rate are not in it.
+.TP
+.B renewal
+The price of one more year later, or \fB-\fR.
+.TP
+.B min_years, max_years
+What \fB\-Y\fR may be.
+.TP
+.B balance, affordable
+What the account has, and whether it is enough: \fByes\fR or \fBno\fR, which ends with 2. \fB-\fR at Cloudflare,
+which has no balance.
+.PP
+Exit 0 means that the name can be registered now for \fBtotal\fR. It is not reserved and the price is not
+held: give \fBtotal\fR to \fBsmi-dns-register \-M\fR, which does not pay more. The whole sequence with the
+payment of a customer is in \fBsmi-dns\fR(1), SELLING A NAME.
+.PP
+It only reads and costs nothing. The provider, the environment, the settings and the other exit
+statuses are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+Against the emulators of the project emulators, after
+\fBexport SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap\fR.
+.PP
+A free name:
+.RS 4
+.nf
+smi-dns-quote qa-free.com
+name qa-free.com
+state free
+years 1
+total 14.18
+currency USD
+renewal 15.18
+min_years 1
+max_years 10
+balance 1000.00
+affordable yes
+.fi
+.RE
+.PP
+Two years, and a TLD that is not sold for less than two:
+.RS 4
+.nf
+smi-dns-quote -Y 2 qa-free.com
+smi-dns-quote my-shop.ai
+.fi
+.RE
+.PP
+Not free, exit 3, and not checked, exit 2:
+.RS 4
+.nf
+smi-dns-quote taken-shop.com
+smi-dns-quote qa-check-error.com
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-quote bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-check (1),
+.BR smi-dns-register (1),
+.BR smi-dns-prices (1)

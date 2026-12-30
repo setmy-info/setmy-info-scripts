@@ -3,12 +3,16 @@
 smi-dns-register \- register the first free domain name of a list at a registrar
 .SH SYNOPSIS
 .B smi-dns-register
-[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fB\-y\fR] [\fB\-Y\fR \fIYEARS\fR]
-[\fB\-w\fR \fISECONDS\fR] \fINAME\fR...
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fB\-y\fR]
+[\fB\-M\fR \fIMAX_PRICE\fR] [\fB\-Y\fR \fIYEARS\fR] [\fB\-w\fR \fISECONDS\fR] \fINAME\fR...
+.PP
+.B smi-dns-register
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] \fB\-f\fR [\fB\-w\fR \fISECONDS\fR] \fINAME\fR
 .SH DESCRIPTION
 .B smi-dns-register
 takes the names in order of preference, checks them all as \fBsmi-dns-check\fR(1) does and registers
-the first free one. On success it prints \fINAME \fBregistered\fI PRICE CURRENCY\fR.
+the first free one. On success it prints \fINAME \fBregistered\fI PRICE CURRENCY\fR, at
+Namecheap the amount charged, with the order and transaction numbers on standard error.
 .PP
 A registration costs money and is not refunded, so:
 .IP \[bu] 2
@@ -29,12 +33,12 @@ At Namecheap the available balance is compared with the price first.
 When the order is refused because the name was taken between the check and the order, the next free
 name of the list is registered. Any other refusal, such as no money, ends it with 2 and does not try
 the next name, which would be refused for the same reason. The signal of a name taken meanwhile is
-Namecheap's error 3019166 and Cloudflare's reason domain_unavailable; Namecheap's number is not
-confirmed against the real service yet.
+Namecheap's error 3031166 "Domain name not available" and Cloudflare's reason domain_unavailable.
 .PP
 The order is never sent again blindly. After an HTTP 5xx the account is looked at first, and the
-order is sent again, three times at most, only when the name is not there. After a timeout, when the
-order may still be on its way, it is not sent again: the account is looked at for up to
+order is sent again, three times at most, only when the name is not there. After the third, or
+after a timeout or a broken answer, when the order may still be on its way,
+it is not sent again: the account is looked at for up to
 \fBSMI_DNS_WAIT_MAX\fR seconds, and if the name does not arrive the command ends with 5, the name
 printed as \fINAME \fBunknown\fR.
 .PP
@@ -46,11 +50,22 @@ the account owner (\fBaction_required\fR), or is not done in time, ends with 5 a
 .B \-y
 Register: the price shown without it is accepted.
 .TP
+\fB\-M\fR \fIMAX_PRICE\fR
+Pay at most this, in the currency of the provider: a name that costs more now is skipped, and one
+whose price is not known ends the command. It is the price that the customer has accepted, the
+\fBtotal\fR of \fBsmi-dns-quote\fR(1).
+.TP
 \fB\-Y\fR \fIYEARS\fR
-Years to register for, default 1; Namecheap only, Cloudflare registers one year.
+Years to register for, default the least of the TLD, one for most; Namecheap only, Cloudflare
+registers one year.
+.TP
+.B \-f
+Order nothing: tell what became of an earlier registration of \fINAME\fR that ended with 5. It looks once,
+or for \fB\-w\fR seconds: \fBregistered\fR and 0; \fBpending\fR or \fBunknown\fR and 5;
+\fBnot-registered\fR and 3, or 2 when the provider says that it failed.
 .TP
 \fB\-w\fR \fISECONDS\fR
-How long to wait for a registration that goes on, default \fBSMI_DNS_WAIT_MAX\fR.
+How long to wait for a registration that goes on, default \fBSMI_DNS_WAIT_MAX\fR; with \fB\-f\fR 0.
 .PP
 \fB\-p\fR, \fB\-e\fR, the settings and the exit status are those of \fBsmi-dns\fR(1).
 .SH ENVIRONMENT
@@ -73,6 +88,19 @@ Phone=+372.5551234
 EmailAddress=jane@example.com
 .fi
 .IP
+Some registries want more, which Namecheap takes as fields of its own: us, eu, ca, fr, es and au. Their
+lines have the TLD in front; without one \fBsmi-dns-quote\fR(1) and this command end with 2 before an
+order. The fields are in Namecheap's documentation, "Extended attributes for TLDs"; for example:
+.PP
+.RS 4
+.nf
+us:RegistrantNexus=C11
+us:RegistrantPurpose=P1
+eu:EUAgreeWhoisPolicy=YES
+eu:EUAgreeDeletePolicy=YES
+.fi
+.RE
+.PP
 Against the emulator a made-up contact is used when there is no file. Cloudflare uses the default
 contact of the account.
 .SH EXAMPLES
@@ -161,6 +189,21 @@ A slow registration is waited for:
 smi-dns-register -y qa-slow.com
 .fi
 .RE
+.PP
+An order that went through but whose answer was lost: found in the account, not ordered again:
+.RS 4
+.nf
+smi-dns-register -y qa-answer-lost.com
+.fi
+.RE
+.PP
+Not more than the customer has accepted: exit 3 when it costs more now:
+.RS 4
+.nf
+smi-dns-register -y -M 14.18 qa-free.com
+smi-dns-register -y -M 1.00 qa-free.com
+.fi
+.RE
 .SS "Nothing registered"
 .PP
 No name of the list free, or only premium names: exit 3:
@@ -189,12 +232,13 @@ smi-dns-register -y qa-check-error.com qa-free.com
 .SS "Not finished"
 .PP
 The order timed out and the name did not arrive in the account in \fB\-w\fR seconds: exit 5, the
-name \fBunknown\fR, the order not sent again; look at the account before running it again:
+name \fBunknown\fR, the order not sent again; \fB\-f\fR tells later what became of it:
 .RS 4
 .nf
 curl -s -X PUT http://127.0.0.1:8600/_emulator/cases/register-slow \\
      -H 'Content-Type: application/json' -d '{"when": {"operation": "domains.create"}}'
 SMI_DNS_TIMEOUT=2 smi-dns-register -y -w 3 my-w7-shop.com
+smi-dns-register -f my-w7-shop.com
 .fi
 .RE
 .PP
@@ -225,5 +269,7 @@ Command written by Imre Tabur. Documentation written by Imre Tabur.
 Report smi-dns-register bugs to info@setmy.info
 .SH "SEE ALSO"
 .BR smi-dns (1),
+.BR smi-dns-quote (1),
+.BR smi-dns-info (1),
 .BR smi-dns-check (1),
 .BR smi-dns-point (1)

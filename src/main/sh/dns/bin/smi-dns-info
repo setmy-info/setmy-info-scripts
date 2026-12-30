@@ -1,0 +1,38 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
+[ -f "${DNS_LIB}/smi-dns-common.sh" ] || DNS_LIB=$(dirname "$(smi-include smi-dns-common.sh)")
+. "${DNS_LIB}/smi-dns-common.sh"
+
+usage() {
+    echo "Usage: smi-dns-info [-p namecheap|cloudflare] [-e live|sandbox|emulator] NAME" >&2
+    exit 1
+}
+
+while getopts p:e: OPTION; do
+    dns_option "${OPTION}" "${OPTARG:-}" || usage
+done
+shift $((OPTIND - 1))
+[ "${#}" -eq 1 ] || usage
+dns_names "${1}"
+dns_setup
+NAME=$(dns_lower "${1}")
+dns_p_info "${NAME}"
+case "${?}" in
+    0) ;;
+    1) dns_note "${NAME} is not in the account"; exit 3 ;;
+    *) dns_error "${DNS_WHY}" ;;
+esac
+read -r NAME STATUS CREATED EXPIRES LOCKED AUTO_RENEW < "${DNS_WORK}/domain"
+cat << END
+name ${NAME}
+status ${STATUS}
+created ${CREATED}
+expires ${EXPIRES}
+locked ${LOCKED}
+auto_renew ${AUTO_RENEW}
+own_dns ${DNS_OWN}
+nameservers ${DNS_SERVERS:--}
+END

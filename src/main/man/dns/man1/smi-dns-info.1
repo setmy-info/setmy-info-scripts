@@ -1,0 +1,44 @@
+.TH smi-dns-info "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-info \- one domain of the account at a registrar
+.SH SYNOPSIS
+.B smi-dns-info
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] \fINAME\fR
+.SH DESCRIPTION
+.B smi-dns-info
+prints what the registrar knows about a domain of the account, each line a key and its value: \fBname\fR,
+\fBstatus\fR, \fBcreated\fR, \fBexpires\fR, \fBlocked\fR, \fBauto_renew\fR, \fBown_dns\fR (whether the
+registrar's own nameservers serve it, which \fBsmi-dns-point\fR(1) needs) and \fBnameservers\fR.
+.PP
+A name that is not in the account: exit 3. Who else has it is told by \fBsmi-dns-lookup\fR(1).
+.PP
+It only reads and costs nothing. The provider, the environment, the settings and the other exit
+statuses are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+Against the emulators of the project emulators, after
+\fBexport SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap\fR.
+.PP
+After a registration, exit 0 when it is ours:
+.RS 4
+.nf
+smi-dns-info qa-site.com
+smi-dns-info qa-site.com | awk '$1 == "expires" { print $2 }'
+.fi
+.RE
+.PP
+Not in the account, exit 3:
+.RS 4
+.nf
+smi-dns-info qa-free.com
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-info bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-list (1),
+.BR smi-dns-records (1),
+.BR smi-dns-lookup (1)

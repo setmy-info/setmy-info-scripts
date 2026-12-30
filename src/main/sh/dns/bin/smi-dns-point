@@ -46,7 +46,10 @@ fi
 dns_p_point "${NAME}" "${HOST}" "${TYPE}" "${VALUE}" "${TTL}" "${MX}" || dns_error "${DNS_WHY}"
 if [ "${DNS_RESULT}" = set ]; then
     dns_p_records "${NAME}" > "${DNS_WORK}/records" || dns_error "${DNS_WHY}"
-    awk -F '	' -v h="${HOST}" -v t="${TYPE}" -v v="${VALUE}" 'tolower($1) == tolower(h) && $2 == t && $3 == v { n++ } END { exit n != 1 }' \
+    # The provider may write a host name with the dot at its end.
+    awk -F '	' -v h="${HOST}" -v t="${TYPE}" -v v="${VALUE}" '
+        function plain(value) { if (t ~ /^(CNAME|MX|NS)$/) { sub(/[.]$/, "", value); value = tolower(value) } return value }
+        tolower($1) == tolower(h) && $2 == t && plain($3) == plain(v) { n++ } END { exit n != 1 }' \
         "${DNS_WORK}/records" || dns_error "${HOST} ${TYPE} ${VALUE} is not in the records of ${NAME} after setting it"
 fi
 echo "${HOST} ${TYPE} ${VALUE} ${DNS_RESULT}"

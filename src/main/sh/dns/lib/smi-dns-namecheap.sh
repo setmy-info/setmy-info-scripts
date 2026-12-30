@@ -63,6 +63,29 @@ nc_rows() {
     done
 }
 
+nc_table() {
+    xmllint --format "${DNS_WORK}/xml" 2> /dev/null | awk -v element="${1}" -v names="${2}" '
+        function value(name, text) {
+            if (!match($0, "[ \t\n]" name "=\"[^\"]*\"")) return ""
+            text = substr($0, RSTART, RLENGTH)
+            sub(/^[^"]*"/, "", text)
+            sub(/"$/, "", text)
+            gsub(/&lt;/, "<", text); gsub(/&gt;/, ">", text); gsub(/&quot;/, "\"", text); gsub(/&amp;/, "\\&", text)
+            return text
+        }
+        BEGIN { RS = "<"; count = split(names, name, " ") }
+        {
+            tag = $1
+            sub(/[\/>].*/, "", tag)
+            if (tag == "ProductCategory") category = tolower(value("Name"))
+            if (tag == "Product") product = tolower(value("Name"))
+            if (tag != element) next
+            line = element == "Price" ? product "\t" category : ""
+            for (i = 1; i <= count; i++) line = line (line == "" && i == 1 ? "" : "\t") value(name[i])
+            print line
+        }'
+}
+
 nc_api() {
     NC_COMMAND=${1}
     shift
@@ -80,38 +103,88 @@ nc_order() {
 nc_tld() {
     if [ ! -f "${DNS_WORK}/tlds" ]; then
         nc_api domains.getTldList || return 1
-        nc_rows Tld Name > "${DNS_WORK}/tlds"
+        nc_table Tld "Name IsApiRegisterable MinRegisterYears MaxRegisterYears IsApiTransferable" \
+            | tr 'A-Z' 'a-z' > "${DNS_WORK}/tlds"
     fi
     NC_TLD=
     NC_REST=${1}
     while :; do
         case "${NC_REST}" in *.*) NC_REST=${NC_REST#*.} ;; *) break ;; esac
-        grep -qxF "${NC_REST}" "${DNS_WORK}/tlds" && { NC_TLD=${NC_REST}; break; }
+        cut -f 1 "${DNS_WORK}/tlds" | grep -qxF "${NC_REST}" && { NC_TLD=${NC_REST}; break; }
     done
     [ -n "${NC_TLD}" ] || NC_TLD=${1##*.}
     NC_SLD=${1%."${NC_TLD}"}
 }
 
+dns_p_years() {
+    nc_tld "${1}" || return 1
+    IFS='	' read -r NC_ROW_TLD NC_REGISTERABLE DNS_MIN_YEARS DNS_MAX_YEARS NC_ROW_REST << END
+$(awk -F '	' -v t="${NC_TLD}" '$1 == t' "${DNS_WORK}/tlds")
+END
+    DNS_MIN_YEARS=${DNS_MIN_YEARS:-1}
+    DNS_MAX_YEARS=${DNS_MAX_YEARS:-10}
+    # The price list has the years that are really sold; those of the TLD list are wrong for some, 1 for .ai.
+    if [ "${NC_REGISTERABLE}" != false ]; then
+        nc_prices "${NC_TLD}" || return 1
+        read -r NC_FIRST NC_LAST << END
+$(awk -F '	' -v t="${NC_TLD}" '$1 == t && $2 == "register" { y = $3 + 0; if (!n++ || y < a) a = y; if (y > b) b = y } END { if (n) print a, b }' "${NC_PRICES}")
+END
+        DNS_MIN_YEARS=${NC_FIRST:-${DNS_MIN_YEARS}}
+        DNS_MAX_YEARS=${NC_LAST:-${DNS_MAX_YEARS}}
+    fi
+    [ "${NC_REGISTERABLE}" != false ] || { DNS_WHY="Namecheap does not register .${NC_TLD} through its API"; return 2; }
+    DNS_NAME_YEARS=${DNS_YEARS:-${DNS_MIN_YEARS}}
+    [ "${DNS_NAME_YEARS}" -ge "${DNS_MIN_YEARS}" ] && [ "${DNS_NAME_YEARS}" -le "${DNS_MAX_YEARS}" ] && return 0
+    DNS_WHY=".${NC_TLD} is registered for ${DNS_MIN_YEARS} to ${DNS_MAX_YEARS} years, not ${DNS_NAME_YEARS}"
+    return 1
+}
+
+nc_prices() {
+    NC_PRICES=${DNS_WORK}/prices-${1:-all}
+    [ ! -f "${NC_PRICES}" ] || return 0
+    nc_api users.getPricing --data-urlencode ProductType=DOMAIN ${1:+--data-urlencode "ProductName=${1}"} || return 1
+    nc_table Price "Duration YourPrice YourAdditonalCost Currency YourPriceType YourAdditonalCostType" > "${NC_PRICES}"
+}
+
+# The whole list takes the provider up to a minute, a single TLD less than a second.
+nc_prices_of() {
+    [ "${#}" -gt 0 ] && [ "${#}" -le 20 ] || { nc_prices; return "${?}"; }
+    : > "${DNS_WORK}/prices.some"
+    for NC_ONE in "$@"; do
+        nc_prices "${NC_ONE}" || return 1
+        cat "${NC_PRICES}" >> "${DNS_WORK}/prices.some"
+    done
+    NC_PRICES=${DNS_WORK}/prices.some
+}
+
 dns_p_price() {
     DNS_PRICE=
     DNS_CURRENCY=
+    NC_P=
+    NC_ACTION=$(dns_lower "${1}")
     nc_tld "${2}" || return 1
-    NC_CACHE="${DNS_WORK}/price-${1}-${NC_TLD}-${3}"
-    if [ ! -f "${NC_CACHE}" ]; then
-        nc_api users.getPricing --data-urlencode ProductType=DOMAIN --data-urlencode "ActionName=${1}" \
-            --data-urlencode "ProductName=${NC_TLD}" || return 1
-        nc_xp "concat(string((//Price[@Duration='${3}'])[1]/@YourPrice), ' ', string((//Price[@Duration='${3}'])[1]/@YourAdditonalCost), ' ', string((//Price[@Duration='${3}'])[1]/@Currency))" > "${NC_CACHE}"
-    fi
-    read -r NC_P NC_A DNS_CURRENCY < "${NC_CACHE}" || true
+    nc_prices "${NC_TLD}" || return 1
+    # A MULTIPLE price is of one year, an ABSOLUTE one of the whole duration.
+    read -r NC_P DNS_CURRENCY << END
+$(awk -F '	' -v t="${NC_TLD}" -v a="${NC_ACTION}" -v y="${3}" '$1 == t && $2 == a && $3 == y {
+    printf "%.2f %s\n", $4 * ($7 == "ABSOLUTE" ? 1 : y) + $5 * ($8 == "ABSOLUTE" ? 1 : y), $6; exit }' "${NC_PRICES}")
+END
     [ -n "${NC_P}" ] || { DNS_WHY="no ${1} price of .${NC_TLD} for ${3} years"; return 1; }
-    DNS_PRICE=$(awk -v p="${NC_P}" -v a="${NC_A:-0}" -v y="${3}" 'BEGIN { printf "%.2f", (p + a) * y }')
+    DNS_PRICE=${NC_P}
 }
 
 dns_p_check() {
     NC_LIST=$(printf '%s\n' "$@" | paste -sd , -)
-    nc_api domains.check --data-urlencode "DomainList=${NC_LIST}" || return 1
-    nc_rows DomainCheckResult Domain Available ErrorNo IsPremiumName PremiumRegistrationPrice Description > "${DNS_WORK}/rows"
-    while IFS='	' read -r NC_NAME NC_FREE NC_ERROR NC_PREMIUM NC_PREMIUM_PRICE NC_TEXT; do
+    if ! nc_api domains.check --data-urlencode "DomainList=${NC_LIST}"; then
+        # An unknown TLD is an error of the whole answer, which has the results of the other names all the same.
+        [ "${NC_STATUS}" = ERROR ] && [ "$(nc_rows Error Number | sort -u)" = 2030280 ] || return 1
+        nc_rows Error . | dns_lower_lines > "${DNS_WORK}/no-tld"
+        for NC_NAME in "$@"; do
+            ! grep -qF "'${NC_NAME}'" "${DNS_WORK}/no-tld" || dns_add "${NC_NAME}" unsupported - - "Namecheap has no TLD .${NC_NAME##*.}"
+        done
+    fi
+    nc_rows DomainCheckResult Domain Available ErrorNo IsPremiumName PremiumRegistrationPrice EapFee Description > "${DNS_WORK}/rows"
+    while IFS='	' read -r NC_NAME NC_FREE NC_ERROR NC_PREMIUM NC_PREMIUM_PRICE NC_EAP NC_TEXT; do
         NC_NAME=$(dns_lower "${NC_NAME}")
         if [ "${NC_ERROR:-0}" != 0 ]; then
             dns_add "${NC_NAME}" unsupported - - "${NC_TEXT:-error ${NC_ERROR}}"
@@ -119,10 +192,20 @@ dns_p_check() {
             dns_add "${NC_NAME}" taken
         elif [ "${NC_PREMIUM}" = true ]; then
             dns_add "${NC_NAME}" premium "$(awk -v p="${NC_PREMIUM_PRICE}" 'BEGIN { printf "%.2f", p }')" USD
-        elif dns_p_price REGISTER "${NC_NAME}" "${DNS_YEARS:-1}"; then
-            dns_add "${NC_NAME}" free "${DNS_PRICE}" "${DNS_CURRENCY}"
+        elif awk -v f="${NC_EAP:-0}" 'BEGIN { exit !(f + 0 > 0) }'; then
+            dns_add "${NC_NAME}" premium - - "early access, with a fee of ${NC_EAP} over the price"
         else
-            dns_add "${NC_NAME}" free - - "price unknown: ${DNS_WHY}"
+            dns_p_years "${NC_NAME}"
+            case "${?}" in
+                2) dns_add "${NC_NAME}" unsupported - - "${DNS_WHY}"; continue ;;
+                1) dns_add "${NC_NAME}" free - - "price unknown: ${DNS_WHY}"; continue ;;
+            esac
+            if dns_p_price REGISTER "${NC_NAME}" "${DNS_NAME_YEARS}"; then
+                [ "${DNS_NAME_YEARS}" -eq 1 ] && NC_TEXT= || NC_TEXT="for ${DNS_NAME_YEARS} years"
+                dns_add "${NC_NAME}" free "${DNS_PRICE}" "${DNS_CURRENCY}" "${NC_TEXT}"
+            else
+                dns_add "${NC_NAME}" free - - "price unknown: ${DNS_WHY}"
+            fi
         fi
     done < "${DNS_WORK}/rows"
 }
@@ -133,12 +216,99 @@ dns_p_owned() {
     return 1
 }
 
-dns_p_funds() {
+dns_p_balance() {
     nc_api users.getBalances || return 1
-    NC_BALANCE=$(nc_xp 'string(//UserGetBalancesResult/@AvailableBalance)')
-    awk -v b="${NC_BALANCE:-0}" -v p="${1}" 'BEGIN { exit !(b + 0 >= p + 0) }' && return 0
-    DNS_WHY="the available balance ${NC_BALANCE} is less than the price ${1}"
+    DNS_AVAILABLE=$(nc_xp 'string(//UserGetBalancesResult/@AvailableBalance)')
+    DNS_BALANCE=$(nc_xp 'string(//UserGetBalancesResult/@AccountBalance)')
+    DNS_BALANCE_CURRENCY=$(nc_xp 'string(//UserGetBalancesResult/@Currency)')
+    [ -n "${DNS_AVAILABLE}" ] || { DNS_WHY="no balance in the answer of ${DNS_URL}"; return 1; }
+}
+
+dns_p_funds() {
+    dns_p_balance || return 1
+    awk -v b="${DNS_AVAILABLE}" -v p="${1}" 'BEGIN { exit !(b + 0 >= p + 0) }' && return 0
+    DNS_WHY="the available balance ${DNS_AVAILABLE} is less than the price ${1}"
     return 1
+}
+
+dns_p_renewal() {
+    nc_tld "${1}" && nc_prices "${NC_TLD}" || return 1
+    DNS_RENEWAL=$(awk -F '	' -v t="${NC_TLD}" '$1 == t && $2 == "renew" { printf "%.2f", ($4 * ($7 == "ABSOLUTE" ? 1 : $3) + $5 * ($8 == "ABSOLUTE" ? 1 : $3)) / $3; exit }' "${NC_PRICES}")
+}
+
+dns_p_tlds() {
+    nc_tld x.com || return 1
+    dns_tld_args "$@" > "${DNS_WORK}/wanted"
+    : > "${DNS_WORK}/sold"
+    if [ "${#}" -gt 0 ]; then
+        nc_prices_of $(cat "${DNS_WORK}/wanted") || return 1
+        awk -F '	' '$2 == "register" { y = $3 + 0; if (!($1 in a) || y < a[$1]) a[$1] = y; if (y > b[$1]) b[$1] = y }
+            END { for (t in a) print t "\t" a[t] "\t" b[t] }' "${NC_PRICES}" > "${DNS_WORK}/sold"
+    fi
+    awk -F '	' '
+        function yes(value) { return value == "true" ? "yes" : "no" }
+        FILENAME == ARGV[1] { order[++count] = $1; next }
+        FILENAME == ARGV[2] { first[$1] = $2; last[$1] = $3; next }
+        $1 in first { $3 = first[$1]; $4 = last[$1] }
+        { line[$1] = $1 " " yes($2) " " ($3 == "" ? "-" : $3) " " ($4 == "" ? "-" : $4) " " yes($5); all[++rows] = $1 }
+        END {
+            if (count == 0) for (i = 1; i <= rows; i++) print line[all[i]]
+            for (i = 1; i <= count; i++) print (order[i] in line ? line[order[i]] : order[i] " no - - no")
+        }' "${DNS_WORK}/wanted" "${DNS_WORK}/sold" "${DNS_WORK}/tlds"
+}
+
+dns_p_prices() {
+    dns_tld_args "$@" > "${DNS_WORK}/wanted"
+    nc_prices_of $(cat "${DNS_WORK}/wanted") || return 1
+    awk -F '	' '
+        function money(key) { return key in price ? sprintf("%.2f", price[key]) : "-" }
+        FILENAME == ARGV[1] { order[++count] = $1; next }
+        !($1 in seen) { seen[$1] = 1; all[++rows] = $1 }
+        { key = $1 SUBSEP $2 }
+        !(key in years) || $3 + 0 < years[key] {
+            years[key] = $3 + 0
+            whole = $4 * ($7 == "ABSOLUTE" ? 1 : $3) + $5 * ($8 == "ABSOLUTE" ? 1 : $3)
+            price[key] = $2 == "transfer" ? whole : whole / $3
+            currency[$1] = $6
+        }
+        function row(tld) {
+            if (!((tld, "register") in price)) return tld " - - - - -"
+            return tld " " years[tld, "register"] " " money(tld SUBSEP "register") " " money(tld SUBSEP "renew") " " money(tld SUBSEP "transfer") " " currency[tld]
+        }
+        END {
+            if (count == 0) for (i = 1; i <= rows; i++) print row(all[i])
+            for (i = 1; i <= count; i++) print row(order[i])
+        }' "${DNS_WORK}/wanted" "${NC_PRICES}"
+}
+
+nc_domains() {
+    awk -F '	' '
+        function day(date, part) { return split(date, part, "/") == 3 ? sprintf("%04d-%02d-%02d", part[3], part[1], part[2]) : "-" }
+        function yes(value) { return tolower(value) == "true" ? "yes" : "no" }
+        { print tolower($1), (tolower($4) == "true" ? "expired" : "active"), day($2), day($3), yes($5), yes($6) }'
+}
+
+dns_p_list() {
+    NC_PAGE=1
+    while :; do
+        nc_api domains.getList --data-urlencode PageSize=100 --data-urlencode "Page=${NC_PAGE}" --data-urlencode SortBy=NAME || return 1
+        nc_table Domain "Name Created Expires IsExpired IsLocked AutoRenew" | nc_domains
+        NC_TOTAL=$(nc_xp 'string(//Paging/TotalItems)')
+        [ $((NC_PAGE * 100)) -lt "${NC_TOTAL:-0}" ] || return 0
+        NC_PAGE=$((NC_PAGE + 1))
+    done
+}
+
+dns_p_info() {
+    nc_api domains.getList --data-urlencode "SearchTerm=${1}" --data-urlencode PageSize=100 || return 2
+    nc_table Domain "Name Created Expires IsExpired IsLocked AutoRenew" | nc_domains | grep "^$(dns_re "${1}") " > "${DNS_WORK}/domain" || return 1
+    nc_api domains.getInfo --data-urlencode "DomainName=${1}" || return 2
+    [ "$(dns_lower "$(nc_xp 'string(//DnsDetails/@IsUsingOurDNS)')")" = true ] && DNS_OWN=yes || DNS_OWN=no
+    DNS_SERVERS=$(nc_rows Nameserver . | paste -sd ' ' -)
+}
+
+dns_p_order() {
+    return 3
 }
 
 nc_contacts() {
@@ -149,27 +319,44 @@ nc_contacts() {
             Country=EE Phone=+372.5551234 EmailAddress=jane@example.com > "${DNS_WORK}/contacts"
         NC_CONTACTS=${DNS_WORK}/contacts
     fi
-    : > "${DNS_WORK}/contacts.curl"
-    grep -v '^[[:space:]]*\(#\|$\)' "${NC_CONTACTS}" | while IFS= read -r NC_LINE; do
+    nc_tld "${1}" || return 1
+    sed -n "s/^$(dns_re "${NC_TLD}")://p" "${NC_CONTACTS}" | while IFS= read -r NC_LINE; do
+        echo "data-urlencode = \"$(dns_config_value "${NC_LINE}")\""
+    done > "${DNS_WORK}/contacts.curl"
+    grep -v -e '^[[:space:]]*\(#\|$\)' -e '^[a-z0-9.-]*:' "${NC_CONTACTS}" | while IFS= read -r NC_LINE; do
         for NC_ROLE in Registrant Tech Admin AuxBilling; do
             echo "data-urlencode = \"${NC_ROLE}$(dns_config_value "${NC_LINE}")\"" >> "${DNS_WORK}/contacts.curl"
         done
     done
 }
 
+# The registries that want more of the registrant than a contact: known before the customer pays.
+dns_p_ready() {
+    nc_tld "${1}" || return 1
+    case "${NC_TLD}" in us | eu | ca | fr | es | *.es | *.au) ;; *) return 0 ;; esac
+    NC_CONTACTS=${SMI_DNS_CONTACTS:-$(smi-home-location 2> /dev/null)/dns/contacts.conf}
+    [ -f "${NC_CONTACTS}" ] && grep -q "^$(dns_re "${NC_TLD}"):" "${NC_CONTACTS}" && return 0
+    DNS_WHY=".${NC_TLD} needs more registrant data, lines ${NC_TLD}:FIELD=VALUE in the contacts file ${NC_CONTACTS}, see smi-dns-register(1)"
+    return 1
+}
+
 dns_p_register() {
-    nc_contacts || return 9
+    nc_contacts "${1}" || return 9
     nc_order domains.create --data-urlencode "DomainName=${1}" --data-urlencode "Years=${2}" -K "${DNS_WORK}/contacts.curl"
     NC_RESULT=${?}
     if [ "${NC_RESULT}" -eq 0 ]; then
-        [ "$(nc_xp 'string(//DomainCreateResult/@Registered)')" = true ] && return 0
+        if [ "$(nc_xp 'string(//DomainCreateResult/@Registered)')" = true ]; then
+            DNS_CHARGED=$(nc_xp 'string(//DomainCreateResult/@ChargedAmount)' | awk '$1 != "" { printf "%.2f", $1 }')
+            DNS_ORDER="order $(nc_xp 'string(//DomainCreateResult/@OrderID)'), transaction $(nc_xp 'string(//DomainCreateResult/@TransactionID)')"
+            return 0
+        fi
         DNS_WHY="Namecheap did not register ${1}"
         return 2
     fi
     case "${DNS_CODE}" in
-        000) [ "${DNS_CURL_EXIT}" -eq 28 ] && return 6; return 9 ;;
+        000) dns_not_sent && return 9; return 6 ;;
         5??) return 6 ;;
-        200) case " ${DNS_WHY} " in *" error 3019166 "*) return 3 ;; esac; return 2 ;;
+        200) [ "${NC_STATUS}" = ERROR ] || return 6; case " ${DNS_WHY} " in *" error 3019166 "* | *" 3031166 Domain name not available "*) return 3 ;; esac; return 2 ;;
     esac
     return 9
 }
@@ -181,16 +368,32 @@ dns_p_records() {
     nc_rows host Name Type Address TTL MXPref | awk -F '	' -v OFS='	' 'NF { print $1, $2, $3, $4, ($2 == "MX" ? $5 : "-") }'
 }
 
+# The records that stay beside a new one of the host and type. An address, an alias and a redirect
+# exclude each other: the parking page of a new domain would stay beside our server.
+nc_others() {
+    awk -F '	' -v h="${1}" -v t="${2}" '
+        function place(type) { return type ~ /^(A|AAAA)$/ ? 1 : type ~ /^(CNAME|ALIAS|URL|URL301|FRAME)$/ ? 2 : 0 }
+        BEGIN { t = toupper(t) }
+        tolower($1) == tolower(h) {
+            type = toupper($2)
+            if (type == t || (place(t) && place(type) && place(t) + place(type) > 2)) next
+        }
+        { print }'
+}
+
 dns_p_point() {
     dns_p_records "${1}" > "${DNS_WORK}/records" || return 1
     awk -F '	' -v h="${2}" -v t="${3}" 'tolower($1) == tolower(h) && toupper($2) == toupper(t)' "${DNS_WORK}/records" > "${DNS_WORK}/same"
     if [ "$(wc -l < "${DNS_WORK}/same")" -eq 1 ] \
-        && awk -F '	' -v v="${4}" -v l="${5}" '$3 == v && (l == "" || $4 == l) { found = 1 } END { exit !found }' "${DNS_WORK}/same"; then
+        && [ "$(nc_others "${2}" "${3}" < "${DNS_WORK}/records" | wc -l)" -eq "$(($(wc -l < "${DNS_WORK}/records") - 1))" ] \
+        && awk -F '	' -v v="${4}" -v l="${5}" -v t="${3}" '
+            function plain(value) { if (t ~ /^(CNAME|MX|NS)$/) { sub(/[.]$/, "", value); value = tolower(value) } return value }
+            plain($3) == plain(v) && (l == "" || $4 == l) { found = 1 } END { exit !found }' "${DNS_WORK}/same"; then
         DNS_RESULT=unchanged
         return 0
     fi
     {
-        awk -F '	' -v h="${2}" -v t="${3}" '!(tolower($1) == tolower(h) && toupper($2) == toupper(t))' "${DNS_WORK}/records"
+        nc_others "${2}" "${3}" < "${DNS_WORK}/records"
         printf '%s\t%s\t%s\t%s\t%s\n' "${2}" "${3}" "${4}" "${5:-1800}" "${6:--}"
     } > "${DNS_WORK}/hosts"
     [ "${3}" != MX ] || NC_EMAIL_TYPE=MX
@@ -219,7 +422,9 @@ dns_p_own_dns() {
 }
 
 dns_p_transfer_check() {
-    dns_p_price TRANSFER "${1}" "${2}" || return 1
+    nc_tld "${1}" && nc_prices "${NC_TLD}" || return 1
+    DNS_TRANSFER_YEARS=${2:-$(awk -F '	' -v t="${NC_TLD}" '$1 == t && $2 == "transfer" { print $3 }' "${NC_PRICES}" | sort -n | head -n 1)}
+    dns_p_price TRANSFER "${1}" "${DNS_TRANSFER_YEARS:-1}" || return 1
 }
 
 dns_p_transfer_start() {

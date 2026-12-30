@@ -7,26 +7,67 @@ DNS_LIB=$(cd "$(dirname "${0}")/../lib" 2> /dev/null && pwd)
 . "${DNS_LIB}/smi-dns-common.sh"
 
 usage() {
-    echo "Usage: smi-dns-register [-p namecheap|cloudflare] [-e live|sandbox|emulator] [-y] [-Y YEARS] [-w SECONDS] NAME ..." >&2
+    echo "Usage: smi-dns-register [-p namecheap|cloudflare] [-e live|sandbox|emulator] [-y] [-M MAX_PRICE] [-Y YEARS] [-w SECONDS] NAME ..." >&2
+    echo "       smi-dns-register [-p namecheap|cloudflare] [-e live|sandbox|emulator] -f [-w SECONDS] NAME" >&2
     exit 1
 }
 
+registered() {
+    echo "${NAME} registered ${PRICE} ${CURRENCY}"
+    exit 0
+}
+
+unknown() {
+    echo "${NAME} unknown"
+    dns_note "not known whether ${NAME} was registered${1:+, ${1}}; it is not ordered again, look with smi-dns-register -f ${NAME} later"
+    exit 5
+}
+
+DNS_DEFAULT_WAIT=${SMI_DNS_WAIT_MAX:-600}
 YES=
-DNS_YEARS=1
-while getopts p:e:yY:w: OPTION; do
+FOLLOW=
+MAX=
+WAIT=
+DNS_YEARS=
+while getopts p:e:yfM:Y:w: OPTION; do
     case "${OPTION}" in
         y) YES=1 ;;
-        Y) DNS_YEARS=${OPTARG} ;;
-        w) SMI_DNS_WAIT_MAX=${OPTARG} ;;
+        f) FOLLOW=1 ;;
+        M) MAX=${OPTARG}; dns_amount -M "${MAX}" ;;
+        Y) DNS_YEARS=${OPTARG}; dns_number -Y "${DNS_YEARS}" ;;
+        w) WAIT=${OPTARG} ;;
         *) dns_option "${OPTION}" "${OPTARG:-}" || usage ;;
     esac
 done
 shift $((OPTIND - 1))
 [ "${#}" -gt 0 ] || usage
+[ -z "${FOLLOW}" ] || { [ "${#}" -eq 1 ] && [ -z "${YES}${MAX}${DNS_YEARS}" ]; } || usage
 dns_names "$@"
-dns_number -Y "${DNS_YEARS}"
+# Following looks once, unless told to wait.
+SMI_DNS_WAIT_MAX=${WAIT:-${FOLLOW:+0}}
+SMI_DNS_WAIT_MAX=${SMI_DNS_WAIT_MAX:-${DNS_DEFAULT_WAIT}}
 dns_setup
+if [ -n "${FOLLOW}" ]; then
+    NAME=$(dns_lower "${1}")
+    PRICE=-
+    CURRENCY=-
+    dns_p_owned "${NAME}"
+    case "${?}" in 0) registered ;; 2) unknown "${DNS_WHY}" ;; esac
+    dns_p_order "${NAME}"
+    case "${?}" in
+        0) registered ;;
+        2) echo "${NAME} not-registered"; dns_error "${DNS_WHY}" ;;
+        5) echo "${NAME} pending"; dns_note "${DNS_WHY}"; exit 5 ;;
+    esac
+    dns_owned_wait "${DNS_WAIT_MAX}" "${NAME}" && registered
+    dns_p_owned "${NAME}"
+    case "${?}" in 0) registered ;; 2) unknown "${DNS_WHY}" ;; esac
+    echo "${NAME} not-registered"
+    dns_note "${NAME} is not in the account"
+    exit 3
+fi
 dns_check "$@"
+dns_check_free_ours
 : > "${DNS_WORK}/candidates"
 for NAME in "$@"; do
     NAME=$(dns_lower "${NAME}")
@@ -42,17 +83,29 @@ for NAME in "$@"; do
 $(dns_line "${NAME}")
 END
     case "${STATE}" in
-        free) echo "${NAME} ${PRICE} ${CURRENCY}" >> "${DNS_WORK}/candidates" ;;
+        free)
+            dns_p_years "${NAME}" || dns_error "${NAME}: ${DNS_WHY}"
+            dns_p_ready "${NAME}" || dns_error "${DNS_WHY}"
+            if [ -n "${MAX}" ]; then
+                [ "${PRICE}" != - ] || dns_error "the price of ${NAME} is not known, so it is not known to be within ${MAX}: ${NOTE}"
+                if awk -v p="${PRICE}" -v m="${MAX}" 'BEGIN { exit !(p + 0 > m + 0) }'; then
+                    dns_note "${NAME} costs ${PRICE} ${CURRENCY}, more than ${MAX}"
+                    continue
+                fi
+            fi
+            echo "${NAME} ${PRICE} ${CURRENCY}" >> "${DNS_WORK}/candidates" ;;
         premium) dns_note "${NAME} is a premium name$([ "${PRICE}" = - ] || echo ", ${PRICE} ${CURRENCY}"), not registered by smi-dns-register" ;;
         taken | unsupported) dns_note "${NAME} is ${STATE}$([ "${NOTE:--}" = - ] || echo ", ${NOTE}")" ;;
         *) dns_error "${NAME} could not be checked, nothing after it in the list is registered: ${NOTE:-no answer}" ;;
     esac
 done
-[ -s "${DNS_WORK}/candidates" ] || { dns_note "no name of the list is free"; exit 3; }
+[ -s "${DNS_WORK}/candidates" ] || { dns_note "no name of the list is free${MAX:+ for at most ${MAX}}"; exit 3; }
 while read -r NAME PRICE CURRENCY; do
+    dns_p_years "${NAME}" || dns_error "${NAME}: ${DNS_WHY}"
+    YEARS=${DNS_NAME_YEARS}
     if [ -z "${YES}" ]; then
         echo "${NAME} free ${PRICE} ${CURRENCY}"
-        dns_note "run again with -y to register ${NAME} for ${DNS_YEARS} year(s), ${PRICE} ${CURRENCY}"
+        dns_note "run again with -y to register ${NAME} for ${YEARS} year(s), ${PRICE} ${CURRENCY}"
         exit 4
     fi
     if [ "${PRICE}" = - ]; then
@@ -62,39 +115,51 @@ while read -r NAME PRICE CURRENCY; do
     fi
     ATTEMPT=1
     while :; do
-        dns_note "registering ${NAME} for ${DNS_YEARS} year(s), ${PRICE} ${CURRENCY}"
-        dns_p_register "${NAME}" "${DNS_YEARS}"
+        dns_note "registering ${NAME} for ${YEARS} year(s), ${PRICE} ${CURRENCY}"
+        trap 'unknown "interrupted"' HUP INT TERM
+        DNS_CHARGED=
+        DNS_ORDER=
+        dns_p_register "${NAME}" "${YEARS}"
         RESULT=${?}
         WHY=${DNS_WHY}
         CODE=${DNS_CODE}
         case "${RESULT}" in
-            0) echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0 ;;
+            0)
+                PRICE=${DNS_CHARGED:-${PRICE}}
+                [ -z "${DNS_ORDER}" ] || dns_note "${NAME}: ${DNS_ORDER}"
+                registered ;;
             5) echo "${NAME} pending"; dns_note "${WHY}"; exit 5 ;;
-            3) dns_note "${NAME} was taken meanwhile: ${WHY}"; break ;;
+            3)
+                dns_p_owned "${NAME}"
+                case "${?}" in 0) registered ;; 2) unknown "${DNS_WHY}" ;; esac
+                dns_note "${NAME} was taken meanwhile: ${WHY}"
+                break ;;
             2)
                 dns_check "${NAME}"
                 case "$(dns_state "${NAME}")" in
-                    ours) echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0 ;;
+                    ours) registered ;;
                     taken | unsupported | premium) dns_note "${NAME} was taken meanwhile: ${WHY}"; break ;;
                 esac
+                [ "${ATTEMPT}" -eq 1 ] || [ "$(dns_state "${NAME}")" = free ] || unknown "${WHY}"
                 dns_error "${WHY}" ;;
             6)
                 dns_p_owned "${NAME}"
-                [ "${?}" -ne 0 ] || { echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0; }
+                case "${?}" in 0) registered ;; 2) unknown "${WHY}; ${DNS_WHY}" ;; esac
                 case "${CODE}" in
                     5??)
-                        [ "${ATTEMPT}" -lt 3 ] || dns_error "${WHY}"
-                        dns_note "${WHY}, ${NAME} is not in the account, ordering again"
-                        sleep "${DNS_WAIT}"
-                        ATTEMPT=$((ATTEMPT + 1))
-                        continue ;;
+                        if [ "${ATTEMPT}" -lt 3 ]; then
+                            dns_note "${WHY}, ${NAME} is not in the account, ordering again"
+                            sleep "${DNS_WAIT}"
+                            ATTEMPT=$((ATTEMPT + 1))
+                            continue
+                        fi ;;
                 esac
                 dns_note "${WHY}, waiting up to ${DNS_WAIT_MAX} s to see whether ${NAME} arrives in the account"
-                dns_owned_wait "${DNS_WAIT_MAX}" "${NAME}" && { echo "${NAME} registered ${PRICE} ${CURRENCY}"; exit 0; }
-                echo "${NAME} unknown"
-                dns_note "not known whether ${NAME} was registered, it is not ordered again; look with smi-dns-check ${NAME} later"
-                exit 5 ;;
-            *) dns_error "${WHY}" ;;
+                dns_owned_wait "${DNS_WAIT_MAX}" "${NAME}" && registered
+                unknown "${WHY}" ;;
+            *)
+                [ "${ATTEMPT}" -eq 1 ] || unknown "${WHY}"
+                dns_error "${WHY}" ;;
         esac
     done
 done < "${DNS_WORK}/candidates"

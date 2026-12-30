@@ -1,0 +1,53 @@
+.TH smi-dns-prices "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-prices \- the price list of a registrar
+.SH SYNOPSIS
+.B smi-dns-prices
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fITLD\fR...]
+.SH DESCRIPTION
+.B smi-dns-prices
+prints one line for each TLD:
+.PP
+.nf
+\fITLD MIN_YEARS REGISTER RENEW TRANSFER CURRENCY\fR
+.fi
+.PP
+The prices are of one year, those of the account, with the additional cost (the ICANN fee) in them;
+\fIMIN_YEARS\fR is the least a name is registered for, so its registration costs at least
+\fIMIN_YEARS\fR times \fIREGISTER\fR. The price of a
+transfer is of the whole transfer. Premium names cost more. Without a \fITLD\fR, or with more than 20, it asks
+for the whole list, which takes Namecheap up to a minute; exit 3 when a TLD is not on it.
+.PP
+Cloudflare has no price list, so there the TLDs have to be named; the price is that of a made-up name
+in the TLD, and that of a transfer is \fB-\fR. What one name costs in total is \fBsmi-dns-quote\fR(1).
+.PP
+It only reads and costs nothing. The provider, the environment, the settings and the other exit
+statuses are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+Against the emulators of the project emulators, after
+\fBexport SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap\fR.
+.PP
+The prices of two TLDs:
+.RS 4
+.nf
+smi-dns-prices com ai
+com 1 16.18 20.18 11.68 USD
+ai 2 89.98 114.98 199.96 USD
+.fi
+.RE
+.PP
+The whole list, the cheapest first:
+.RS 4
+.nf
+smi-dns-prices | sort -k 3 -n
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-prices bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-quote (1),
+.BR smi-dns-tlds (1)

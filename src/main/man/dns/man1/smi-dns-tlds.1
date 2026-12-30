@@ -1,0 +1,56 @@
+.TH smi-dns-tlds "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-tlds \- the TLDs a registrar registers through its API
+.SH SYNOPSIS
+.B smi-dns-tlds
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR] [\fITLD\fR...]
+.SH DESCRIPTION
+.B smi-dns-tlds
+prints one line for each TLD:
+.PP
+.nf
+\fITLD REGISTER MIN_YEARS MAX_YEARS TRANSFER\fR
+.fi
+.PP
+\fIREGISTER\fR and \fITRANSFER\fR are \fByes\fR or \fBno\fR, the years are the least and the most a name
+can be registered for, and \fB-\fR is not known. Without a \fITLD\fR it prints all of them, with some only
+those; exit 3 when one of them can not be registered.
+.PP
+At Namecheap the years of named TLDs are those of the price list, which are the ones really sold. Without a
+\fITLD\fR they are those of Namecheap's list of TLDs, which are wrong for a few: \fB1\fR for ai, sold from 2 on.
+.PP
+Cloudflare has no request for the list, so there the TLDs have to be named; each is found out by
+checking a made-up name in it, and the years are the one year \fBsmi-dns-register\fR(1) registers there.
+.PP
+It only reads and costs nothing. The provider, the environment, the settings and the other exit
+statuses are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+Against the emulators of the project emulators, after
+\fBexport SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap\fR.
+.PP
+Every TLD, and only those that can be registered:
+.RS 4
+.nf
+smi-dns-tlds
+smi-dns-tlds | awk '$2 == "yes" { print $1 }'
+.fi
+.RE
+.PP
+The registry of ai sells two years at least; nosuchtld is not sold, exit 3:
+.RS 4
+.nf
+smi-dns-tlds com ai nosuchtld
+com yes 1 10 yes
+ai yes 2 10 yes
+nosuchtld no - - no
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-tlds bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-prices (1),
+.BR smi-dns-check (1)

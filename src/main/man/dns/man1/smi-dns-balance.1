@@ -1,0 +1,35 @@
+.TH smi-dns-balance "1" "December 2026" "SMI Toolset" "SMI DNS Command"
+.SH NAME
+smi-dns-balance \- the money of the account at a registrar
+.SH SYNOPSIS
+.B smi-dns-balance
+[\fB\-p\fR \fIPROVIDER\fR] [\fB\-e\fR \fIENVIRONMENT\fR]
+.SH DESCRIPTION
+.B smi-dns-balance
+prints \fIAVAILABLE ACCOUNT CURRENCY\fR: what can be spent on orders, the whole balance of the account, and
+its currency. A registration is paid from it at Namecheap.
+.PP
+Cloudflare has no balance, it charges the payment method of the account: exit 2.
+.PP
+It only reads and costs nothing. The provider, the environment, the settings and the other exit
+statuses are those of \fBsmi-dns\fR(1).
+.SH EXAMPLES
+.PP
+Against the emulators of the project emulators, after
+\fBexport SMI_DNS_ENV=emulator SMI_DNS_PROVIDER=namecheap\fR.
+.PP
+A warning when there is less than 100 left:
+.RS 4
+.nf
+smi-dns-balance
+1000.00 1000.00 USD
+smi-dns-balance | awk '$1 < 100 { print "only", $1, $3, "left" }'
+.fi
+.RE
+.SH AUTHOR
+Command written by Imre Tabur. Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+Report smi-dns-balance bugs to info@setmy.info
+.SH "SEE ALSO"
+.BR smi-dns (1),
+.BR smi-dns-quote (1)

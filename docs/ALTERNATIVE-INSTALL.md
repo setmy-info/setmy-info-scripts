@@ -8,7 +8,8 @@ implementation follows from that.
 value: P1 `/opt/setmy.info/alternative` with an `opt/` level inside it, `SMI_ALTERNATIVE_DIR` as the override.
 The commands are `smi-alternative-location` and `smi-alternative-activate`, and `smi-docker-command` runs the
 latter as root before the image's root script. The install side F, the manifest G and the thinning of the base
-images are not done; the share is prepared by hand or by F later.
+images are not done; the share is prepared by hand or by F later. How to use what is done, and how to fill the
+share by hand, is in [section 11](#11-using-it-today).
 
 **Added (2026-12-26): `smi-container-run [-u USER] [-r ROOT_SCRIPT] COMMAND ...`**, the runner that needs no sudo.
 Started as root it runs `smi-alternative-activate` and the root script, deletes sudo, and drops to `USER` with
@@ -653,3 +654,68 @@ S7 jars under /opt:    [ ] all   [ ] jdbc drivers only   [ ] later
 S9 npm prefix:         [ ] codewhale
 Unversioned installers (antigravity, codex, hf): [ ] version read after install   [ ] fixed /opt/NAME
 ```
+
+## 11. Using it today
+
+Added 2026-12-30, after solution B and `smi-container-run`. What works now, end to end, and what is still done
+by hand because the install side F is not built.
+
+### 11.1 What is in place
+
+| Piece                                     | What it does                                                                                                                                                                                             |
+|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `/var/opt/setmy.info/software`            | The share on the server, `$(smi-var-location)/software`. The RPM and deb packages make it, with the SELinux type `container_ro_file_t` (TODO(SMI-K8S-NODE-SETUP)).                                       |
+| `/opt/setmy.info/alternative`             | The mount point in an image, empty in the package; `smi-alternative-location` prints it, `SMI_ALTERNATIVE_DIR` overrides it.                                                                             |
+| `<share>/opt/<name>`                      | The software, one level down, mirroring `/opt`: `<share>/opt/maven`, `<share>/opt/jdk`.                                                                                                                  |
+| `smi-alternative-activate`                | Links every entry of `<mount>/opt` into `/opt`, the share winning over links, skipping and reporting real directories in the way. `SMI_ALTERNATIVE_OPT_TARGET` links into another directory, for a test. |
+| `smi-docker-command`, `smi-container-run` | Run `smi-alternative-activate` as root at the start of a container, before the root drop.                                                                                                                |
+| `smi-k8s-job-apply`, `smi-k8s-download`   | Mount `SMI_K8S_ALTERNATIVE_PATH`, default `$(smi-var-location)/software`, read-only at `/opt/setmy.info/alternative`.                                                                                    |
+
+### 11.2 Filling the share by hand
+
+`smi-install-package` installs into `/opt` only, so until F exists each package is unpacked into the share the
+way its `.package` file unpacks it into `/opt`, from the archive `smi-download-package` already downloaded:
+
+1. `smi-download-package mvn jdk node`.
+2. Unpack each archive into `<share>/opt`. Its archive and directory names are in its `.package` file in
+   `$(smi-packages-location)`.
+3. Make the link name the profile uses as a **relative** link: `maven -> apache-maven-3.10.3`. An absolute link,
+   as `makeOptLink` makes in `/opt`, resolves to the container's own `/opt` and not into the share.
+4. `chown -R root:root` and `chmod -R go+rX`, as archives keep the owner ids they were made with (section 8).
+
+```sh
+SHARE=$(smi-var-location)/software
+PKG=$(smi-home-packages-location)
+sudo mkdir -p "${SHARE}/opt"
+sudo tar -xzf "${PKG}/apache-maven-3.10.3-bin.tar.gz" -C "${SHARE}/opt"
+sudo ln -sfn apache-maven-3.10.3 "${SHARE}/opt/maven"
+sudo tar -xzf "${PKG}/openjdk-27.0.1.1_linux-x64_bin.tar.gz" -C "${SHARE}/opt"
+sudo ln -sfn jdk-27.0.1.1 "${SHARE}/opt/jdk"
+sudo tar -xJf "${PKG}/node-v26.15.1-linux-x64.tar.xz" -C "${SHARE}/opt"
+sudo ln -sfn node-v26.15.1-linux-x64 "${SHARE}/opt/node"
+sudo chown -R root:root "${SHARE}/opt"
+sudo chmod -R go+rX "${SHARE}/opt"
+```
+
+An upgrade unpacks the new version beside the old one and moves the link; containers started afterwards get
+it. Only relocatable archives work this way (F2): the source-built `python`, `erlang` and `elixir` keep their
+prefix (the prefix trap in F).
+
+What a container would get, tried without a container and without touching `/opt`:
+
+```sh
+mkdir -p "$HOME/opt-test"
+SMI_ALTERNATIVE_DIR=$(smi-var-location)/software SMI_ALTERNATIVE_OPT_TARGET=$HOME/opt-test smi-alternative-activate
+"$HOME/opt-test/maven/bin/mvn" -v
+```
+
+The same steps are in `smi-alternative-location(1)`, section PREPARING THE SHARE; `smi-install-package(1)`,
+section INSTALL LOCATION, points there.
+
+### 11.3 Still open
+
+- **F, the install side:** `SMI_OPT_DIR` and `SMI_SUDO` in `packages.sh`, relative links from `makeOptLink`,
+  and the package files of a first wave, so that `SMI_OPT_DIR=$(smi-var-location)/software/opt smi-install-package
+  mvn jdk node` replaces 11.2. Its line in the decision sheet is still unmarked.
+- **G**, the manifest, and the thinning of the base images (section 8).
+- The packages outside `/opt` (section 10).

@@ -12,8 +12,8 @@ idea_download_func() {
 
 idea_install_func() {
     IDEA_DIR_NAME=$(tar -tzf ${HOME_PACKAGES_DIR}/${IDEA_TAR_GZ_FILE_NAME} | head -1 | cut -d/ -f1)
-    sudo rm -rf /opt/${IDEA_NAME}-IU-*
-    sudo rm -f /opt/${IDEA_NAME}
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${IDEA_TAR_GZ_FILE_NAME} -C /opt
-    makeOptLink /opt/${IDEA_NAME} /opt/${IDEA_DIR_NAME}
+    ${SMI_SUDO} rm -rf ${SMI_OPT_DIR}/${IDEA_NAME}-IU-*
+    ${SMI_SUDO} rm -f ${SMI_OPT_DIR}/${IDEA_NAME}
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${IDEA_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${IDEA_NAME} ${SMI_OPT_DIR}/${IDEA_DIR_NAME}
 }

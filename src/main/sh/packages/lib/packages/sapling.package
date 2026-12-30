@@ -6,7 +6,7 @@ SAPLING_URL_VERSION=$(echo ${SAPLING_VERSION} | sed 's/+/%2B/g')
 SAPLING_TAR_XZ_FILE_NAME=${SAPLING_NAME}-${SAPLING_VERSION}-linux-x64.tar.xz
 SAPLING_URL_FILE_NAME=${SAPLING_NAME}-${SAPLING_URL_VERSION}-linux-x64.tar.xz
 SAPLING_FILE_URL=https://github.com/meta/sapling/releases/download/${SAPLING_URL_VERSION}/${SAPLING_URL_FILE_NAME}
-SAPLING_OPT_DIR=/opt/${SAPLING_NAME}-${SAPLING_VERSION}
+SAPLING_OPT_DIR=${SMI_OPT_DIR}/${SAPLING_NAME}-${SAPLING_VERSION}
 
 # https://github.com/meta/sapling/releases
 # The repository moved from the facebook organisation to meta; the old path only redirects.
@@ -21,8 +21,8 @@ sapling_download_func() {
 }
 
 sapling_install_func() {
-    sudo rm -Rf ${SAPLING_OPT_DIR}
-    sudo mkdir -p ${SAPLING_OPT_DIR}
-    sudo tar --overwrite -xvJf ${HOME_PACKAGES_DIR}/${SAPLING_TAR_XZ_FILE_NAME} -C ${SAPLING_OPT_DIR}
-    makeOptLink /opt/${SAPLING_NAME} ${SAPLING_OPT_DIR}
+    ${SMI_SUDO} rm -Rf ${SAPLING_OPT_DIR}
+    ${SMI_SUDO} mkdir -p ${SAPLING_OPT_DIR}
+    ${SMI_SUDO} tar --overwrite -xvJf ${HOME_PACKAGES_DIR}/${SAPLING_TAR_XZ_FILE_NAME} -C ${SAPLING_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${SAPLING_NAME} ${SAPLING_OPT_DIR}
 }

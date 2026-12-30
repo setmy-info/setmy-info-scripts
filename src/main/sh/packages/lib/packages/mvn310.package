@@ -15,5 +15,5 @@ mvn310_download_func() {
 }
 
 mvn310_install_func() {
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${MAVEN310_TAR_GZ_FILE_NAME} -C /opt
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${MAVEN310_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}
 }

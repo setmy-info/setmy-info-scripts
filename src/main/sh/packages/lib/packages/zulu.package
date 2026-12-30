@@ -13,6 +13,6 @@ zulu_download_func() {
 }
 
 zulu_install_func() {
-    sudo unzip -o ${HOME_PACKAGES_DIR}/${ZULU_JDK17_ZIP_FILE_NAME} -d /opt
-    makeOptLink /opt/zulu-jdk17 /opt/${ZULU_JDK17_DIR_NAME}
+    ${SMI_SUDO} unzip -o ${HOME_PACKAGES_DIR}/${ZULU_JDK17_ZIP_FILE_NAME} -d ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/zulu-jdk17 ${SMI_OPT_DIR}/${ZULU_JDK17_DIR_NAME}
 }

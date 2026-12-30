@@ -14,7 +14,7 @@ kubectl_download_func() {
 }
 
 kubectl_install_func() {
-    sudo mkdir -p /opt/${KUBECTL_DIR_NAME}/bin
-    sudo install -m 755 ${HOME_PACKAGES_DIR}/${KUBECTL_FILE_NAME} /opt/${KUBECTL_DIR_NAME}/bin/${KUBECTL_NAME}
-    makeOptLink /opt/${KUBECTL_NAME} /opt/${KUBECTL_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${KUBECTL_DIR_NAME}/bin
+    ${SMI_SUDO} install -m 755 ${HOME_PACKAGES_DIR}/${KUBECTL_FILE_NAME} ${SMI_OPT_DIR}/${KUBECTL_DIR_NAME}/bin/${KUBECTL_NAME}
+    makeOptLink ${SMI_OPT_DIR}/${KUBECTL_NAME} ${SMI_OPT_DIR}/${KUBECTL_DIR_NAME}
 }

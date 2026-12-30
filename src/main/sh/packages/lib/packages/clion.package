@@ -12,6 +12,6 @@ clion_download_func() {
 }
 
 clion_install_func() {
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${CLION_TAR_GZ_FILE_NAME} -C /opt
-    makeOptLink /opt/${CLION_NAME} /opt/${CLION_DIR_NAME}
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${CLION_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${CLION_NAME} ${SMI_OPT_DIR}/${CLION_DIR_NAME}
 }

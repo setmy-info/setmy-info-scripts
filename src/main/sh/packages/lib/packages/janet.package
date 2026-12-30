@@ -11,6 +11,6 @@ janet_download_func() {
     smi-download ${JANET_TAR_GZ_FILE_URL} ${HOME_PACKAGES_DIR}/${JANET_TAR_GZ_FILE_NAME}
 }
 janet_install_func() {
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${JANET_TAR_GZ_FILE_NAME} -C /opt
-    makeOptLink /opt/${JANET_NAME} /opt/${JANET_DIR_NAME}
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${JANET_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${JANET_NAME} ${SMI_OPT_DIR}/${JANET_DIR_NAME}
 }

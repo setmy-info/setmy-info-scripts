@@ -15,7 +15,7 @@ llama_download_func() {
 }
 
 llama_install_func() {
-    sudo mkdir -p /opt/${LLAMA_DIR_NAME}/bin
-    sudo install -m 755 ${LLAMA_DOWNLOAD_DIR}/.llama-app/llama /opt/${LLAMA_DIR_NAME}/bin/llama
-    makeOptLink /opt/${LLAMA_NAME} /opt/${LLAMA_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${LLAMA_DIR_NAME}/bin
+    ${SMI_SUDO} install -m 755 ${LLAMA_DOWNLOAD_DIR}/.llama-app/llama ${SMI_OPT_DIR}/${LLAMA_DIR_NAME}/bin/llama
+    makeOptLink ${SMI_OPT_DIR}/${LLAMA_NAME} ${SMI_OPT_DIR}/${LLAMA_DIR_NAME}
 }

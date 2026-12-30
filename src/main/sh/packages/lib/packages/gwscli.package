@@ -12,8 +12,8 @@ gwscli_download_func() {
 }
 
 gwscli_install_func() {
-    sudo mkdir -p /opt/${GWSCLI_NAME}/bin
-    sudo cp ${GWSCLI_DOWNLOAD_DIR}/${GWSCLI_NAME} /opt/${GWSCLI_NAME}/bin/${GWSCLI_NAME}
-    sudo chmod +x /opt/${GWSCLI_NAME}/bin/${GWSCLI_NAME}
-    sudo cp ${GWSCLI_DOWNLOAD_DIR}/README.md ${GWSCLI_DOWNLOAD_DIR}/NOTICES.txt /opt/${GWSCLI_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${GWSCLI_NAME}/bin
+    ${SMI_SUDO} cp ${GWSCLI_DOWNLOAD_DIR}/${GWSCLI_NAME} ${SMI_OPT_DIR}/${GWSCLI_NAME}/bin/${GWSCLI_NAME}
+    ${SMI_SUDO} chmod +x ${SMI_OPT_DIR}/${GWSCLI_NAME}/bin/${GWSCLI_NAME}
+    ${SMI_SUDO} cp ${GWSCLI_DOWNLOAD_DIR}/README.md ${GWSCLI_DOWNLOAD_DIR}/NOTICES.txt ${SMI_OPT_DIR}/${GWSCLI_NAME}
 }

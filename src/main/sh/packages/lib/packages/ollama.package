@@ -12,8 +12,8 @@ ollama_download_func() {
 }
 
 ollama_install_func() {
-    sudo rm -rf /opt/${OLLAMA_DIR_NAME}
-    sudo mkdir -p /opt/${OLLAMA_DIR_NAME}
-    sudo tar --zstd -xf ${HOME_PACKAGES_DIR}/${OLLAMA_TAR_ZST_FILE_NAME} -C /opt/${OLLAMA_DIR_NAME}
-    makeOptLink /opt/${OLLAMA_NAME} /opt/${OLLAMA_DIR_NAME}
+    ${SMI_SUDO} rm -rf ${SMI_OPT_DIR}/${OLLAMA_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${OLLAMA_DIR_NAME}
+    ${SMI_SUDO} tar --zstd -xf ${HOME_PACKAGES_DIR}/${OLLAMA_TAR_ZST_FILE_NAME} -C ${SMI_OPT_DIR}/${OLLAMA_DIR_NAME}
+    makeOptLink ${SMI_OPT_DIR}/${OLLAMA_NAME} ${SMI_OPT_DIR}/${OLLAMA_DIR_NAME}
 }

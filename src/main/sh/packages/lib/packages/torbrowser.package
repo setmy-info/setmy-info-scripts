@@ -11,7 +11,7 @@ torbrowser_download_func() {
 }
 
 torbrowser_install_func() {
-    sudo rm -Rf /opt/${TORBROWSER_NAME}
-    sudo tar --overwrite -xvJf ${HOME_PACKAGES_DIR}/${TORBROWSER_TAR_XZ_FILE_NAME} -C /opt
-    sudo chown -R "$(id -un):$(id -gn)" /opt/${TORBROWSER_NAME}
+    ${SMI_SUDO} rm -Rf ${SMI_OPT_DIR}/${TORBROWSER_NAME}
+    ${SMI_SUDO} tar --overwrite -xvJf ${HOME_PACKAGES_DIR}/${TORBROWSER_TAR_XZ_FILE_NAME} -C ${SMI_OPT_DIR}
+    ${SMI_SUDO} chown -R "$(id -un):$(id -gn)" ${SMI_OPT_DIR}/${TORBROWSER_NAME}
 }

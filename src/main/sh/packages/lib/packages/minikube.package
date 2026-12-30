@@ -14,7 +14,7 @@ minikube_download_func() {
 }
 
 minikube_install_func() {
-    sudo mkdir -p /opt/${MINIKUBE_DIR_NAME}/bin
-    sudo install -m 755 ${HOME_PACKAGES_DIR}/${MINIKUBE_FILE_NAME} /opt/${MINIKUBE_DIR_NAME}/bin/${MINIKUBE_NAME}
-    makeOptLink /opt/${MINIKUBE_NAME} /opt/${MINIKUBE_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${MINIKUBE_DIR_NAME}/bin
+    ${SMI_SUDO} install -m 755 ${HOME_PACKAGES_DIR}/${MINIKUBE_FILE_NAME} ${SMI_OPT_DIR}/${MINIKUBE_DIR_NAME}/bin/${MINIKUBE_NAME}
+    makeOptLink ${SMI_OPT_DIR}/${MINIKUBE_NAME} ${SMI_OPT_DIR}/${MINIKUBE_DIR_NAME}
 }

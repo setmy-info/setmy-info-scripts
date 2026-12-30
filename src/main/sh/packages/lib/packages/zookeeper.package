@@ -12,6 +12,6 @@ zookeeper_download_func() {
 }
 
 zookeeper_install_func() {
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${ZOOKEEPER_TAR_GZ_FILE_NAME} -C /opt
-    makeOptLink /opt/${ZOOKEEPER_NAME} /opt/${ZOOKEEPER_DIR_NAME}
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${ZOOKEEPER_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${ZOOKEEPER_NAME} ${SMI_OPT_DIR}/${ZOOKEEPER_DIR_NAME}
 }

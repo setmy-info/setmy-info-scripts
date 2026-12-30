@@ -122,6 +122,12 @@ if [ ! -d "/var/opt/setmy.info/software" ]; then
     FAILED=1
 fi
 
+echo "Checking directory: /var/opt/setmy.info/software/opt"
+if [ ! -d "/var/opt/setmy.info/software/opt" ]; then
+    echo "Error: /var/opt/setmy.info/software/opt does not exist"
+    FAILED=1
+fi
+
 echo "Checking directory: /opt/setmy.info/alternative"
 if [ ! -d "/opt/setmy.info/alternative" ]; then
     echo "Error: /opt/setmy.info/alternative does not exist"

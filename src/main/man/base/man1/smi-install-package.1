@@ -14,6 +14,24 @@ A \fB-\fR in a package name is \fB_\fR in the names of its functions, because sh
 has \fBopensearch_dashboard_install_func\fR.
 The package archives are read from the packages download directory (see \fBsmi-home-packages-location\fR(1)),
 which defaults to \fB~/.setmy.info/packages\fR and can be overridden via \fBSMI_HOME_PACKAGES_DIR\fR.
+.SH INSTALL LOCATION
+.PP
+A package is installed into \fB/opt\fR as root with \fBsudo\fR, into a versioned directory with a link of
+the name its profile uses: Maven into \fB/opt/apache-maven-3.10.3\fR with the link \fB/opt/maven\fR. The link
+is relative, \fBmaven -> apache-maven-3.10.3\fR, so it also works where the directory is mounted elsewhere.
+.PP
+\fBSMI_OPT_DIR\fR installs into another directory instead, such as the alternative share that containers
+mount, see \fBsmi-alternative-location\fR(1). \fBSMI_SUDO\fR empty installs without sudo, into a directory
+the user can write.
+.PP
+Only packages unpacked from an archive or copied as a binary can be installed elsewhere:
+argo, bazel, bb-cli, clion, clojurescript, cmake, elan, firefox, flowable, gh, git-flow-next, glab, go, gradle, grails, groovy, gwscli, hsqldb, idea, infinispan, janet, jdk, jdk17, jdk21, jdk22, jdk23, jdk24, jdk25, jdk26, jdk27, julia, keycloak, kubectl, lean, lfe, librewolf, liquibase, llama, minikube, mise, mitmproxy, mn, mvn, mvn310, mvn39, mvn4, mvnd, netbeans, ninja, node, ollama, openbao, pycharm, sapling, solr, zeebe, zookeeper, zulu, telegram, thunderbird, tomcat, torbrowser, vscode.
+.PP
+The others, built from source (\fBpython*\fR, \fBerlang\fR, \fBelixir\fR, \fBfreenginx\fR), run by a vendor
+installer, or writing host files (\fBcamundam\fR, \fBforgejo\fR), install into \fB/opt\fR only. With
+\fBSMI_OPT_DIR\fR set, every package of the command is checked first: when one can not be installed there,
+nothing is installed and the command exits with 1. So does a relative \fBSMI_OPT_DIR\fR, and one that is not
+writable with \fBSMI_SUDO\fR empty.
 .SH PYTHON OPT LINKS
 .PP
 A Python install puts the interpreter in a fully versioned directory,
@@ -156,9 +174,55 @@ puts the result in place.
 .BR zulu
 .SH ENVIRONMENT
 .TP
+.B SMI_OPT_DIR
+The directory to install into, default \fB/opt\fR; an absolute directory, made when missing.
+.TP
+.B SMI_SUDO
+The command that gives root for the install, default \fBsudo\fR, and empty when the command already runs as
+root, as in the root step of a container; empty installs as the user.
+.TP
 .B SMI_HOME_PACKAGES_DIR
 Overrides the default packages download directory used when locating downloaded archives.
 See \fBsmi-home-packages-location\fR(1) for details.
+.SH EXIT STATUS
+.PP
+0 when the packages were installed, 1 when \fBSMI_OPT_DIR\fR is set and a package can not be installed there,
+it is relative, or it can not be written. The result of an install step itself is not checked.
+.SH EXAMPLES
+.PP
+Install as usual into \fB/opt\fR:
+.IP
+.nf
+smi-download-package mvn cmake gradle
+smi-install-package mvn cmake gradle
+.fi
+.PP
+Install into the alternative share on the server, through sudo as for \fB/opt\fR:
+.IP
+.nf
+SMI_OPT_DIR=$(smi-var-location)/software/opt smi-install-package mvn cmake gradle
+.fi
+.PP
+Into a directory of the user, without sudo, for a try:
+.IP
+.nf
+SMI_OPT_DIR=$HOME/software/opt SMI_SUDO= smi-install-package mvn cmake gradle
+ls -l $HOME/software/opt
+.fi
+.PP
+A source build in the list: nothing is installed, exit 1:
+.IP
+.nf
+SMI_OPT_DIR=$HOME/software/opt SMI_SUDO= smi-install-package mvn python314
+.fi
+.PP
+In a container, as the root step of \fBsmi-container-run\fR(1) before root is dropped, into a share mounted
+writable; it runs as root, so without sudo, and links what it installed into \fB/opt\fR:
+.IP
+.nf
+SMI_OPT_DIR=/opt/setmy.info/alternative/opt smi-install-package mvn cmake gradle
+smi-alternative-activate
+.fi
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.

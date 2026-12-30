@@ -1,6 +1,8 @@
 SYSTEM_PACKAGES_DIR=$(smi-packages-location)
 HOME_PACKAGES_DIR=$(smi-home-packages-location)
 PACKAGE_SUFFIX=package
+SMI_OPT_DIR=${SMI_OPT_DIR:-/opt}
+[ "$(id -u)" -eq 0 ] && SMI_SUDO=${SMI_SUDO-} || SMI_SUDO=${SMI_SUDO-sudo}
 
 createHomePackagesFolder() {
     mkdir -p ${HOME_PACKAGES_DIR}
@@ -31,9 +33,41 @@ upgradePackages() {
 
 installPackages() {
     INSTALLABLE_PACKAGES=${*}
+    checkOptDir ${INSTALLABLE_PACKAGES} || return 1
     for INSTALLABLE_PACKAGE in ${INSTALLABLE_PACKAGES}; do
         installPackage ${INSTALLABLE_PACKAGE}
     done
+    return 0
+}
+
+# SMI_OPT_DIR other than /opt installs into another directory, such as the alternative share. Only packages whose
+# definition uses SMI_OPT_DIR can do that; before anything is installed, every package is checked and the directory
+# is made, so a list with one package that cannot installs nothing. SMI_SUDO empty installs without sudo.
+checkOptDir() {
+    [ "${SMI_OPT_DIR}" != "/opt" ] || return 0
+    case "${SMI_OPT_DIR}" in
+        /*) ;;
+        *) echo "SMI_OPT_DIR must be an absolute directory: ${SMI_OPT_DIR}" >&2; return 1 ;;
+    esac
+    OPT_DIR_REFUSED=
+    for OPT_DIR_PACKAGE in ${*}; do
+        OPT_DIR_FILES=$(ls "${SYSTEM_PACKAGES_DIR}/${OPT_DIR_PACKAGE}.${PACKAGE_SUFFIX}" "${HOME_PACKAGES_DIR}/${OPT_DIR_PACKAGE}.${PACKAGE_SUFFIX}" 2> /dev/null)
+        if [ -z "${OPT_DIR_FILES}" ]; then
+            OPT_DIR_REFUSED="${OPT_DIR_REFUSED} ${OPT_DIR_PACKAGE}(unknown)"
+        elif ! grep -qs 'SMI_OPT_DIR' ${OPT_DIR_FILES}; then
+            OPT_DIR_REFUSED="${OPT_DIR_REFUSED} ${OPT_DIR_PACKAGE}"
+        fi
+    done
+    if [ -n "${OPT_DIR_REFUSED}" ]; then
+        echo "Not installable into SMI_OPT_DIR=${SMI_OPT_DIR}, only into /opt:${OPT_DIR_REFUSED}; nothing installed" >&2
+        return 1
+    fi
+    ${SMI_SUDO} mkdir -p "${SMI_OPT_DIR}" || { echo "Cannot make SMI_OPT_DIR=${SMI_OPT_DIR}" >&2; return 1; }
+    if [ -z "${SMI_SUDO}" ] && [ ! -w "${SMI_OPT_DIR}" ]; then
+        echo "SMI_OPT_DIR=${SMI_OPT_DIR} is not writable without sudo: leave SMI_SUDO unset to use sudo" >&2
+        return 1
+    fi
+    echo "Installing into ${SMI_OPT_DIR}"
 }
 
 # Prefix of the functions of a package: a - of the package name is _ in the function names, because sh does not
@@ -115,9 +149,16 @@ verifySha256() {
     return 1
 }
 
+# makeOptLink LINK DIRECTORY: a link in the same directory as its target is relative, maven -> apache-maven-3.10.3,
+# so it also resolves where the directory is mounted elsewhere, as the alternative share is.
 makeOptLink() {
-    PACKAGE_OPT_LINK=${1}
-    PACKAGE_OPT_DIR=${2}
-    sudo rm -f  ${PACKAGE_OPT_LINK}
-    sudo ln -sf ${PACKAGE_OPT_DIR} ${PACKAGE_OPT_LINK}
+    PACKAGE_OPT_LINK=${1%/}
+    PACKAGE_OPT_DIR=${2%/}
+    if [ "${PACKAGE_OPT_LINK%/*}" = "${PACKAGE_OPT_DIR%/*}" ]; then
+        PACKAGE_OPT_TARGET=${PACKAGE_OPT_DIR##*/}
+    else
+        PACKAGE_OPT_TARGET=${PACKAGE_OPT_DIR}
+    fi
+    ${SMI_SUDO} rm -f ${PACKAGE_OPT_LINK}
+    ${SMI_SUDO} ln -sfn ${PACKAGE_OPT_TARGET} ${PACKAGE_OPT_LINK}
 }

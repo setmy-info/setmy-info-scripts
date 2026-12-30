@@ -11,8 +11,8 @@ bb_cli_download_func() {
 }
 
 bb_cli_install_func() {
-    sudo mkdir -p /opt/${BB_CLI_DIR_NAME}/bin
-    sudo cp ${HOME_PACKAGES_DIR}/${BB_CLI_FILE_NAME} /opt/${BB_CLI_DIR_NAME}/bin/bb
-    sudo chmod +x /opt/${BB_CLI_DIR_NAME}/bin/bb
-    makeOptLink /opt/${BB_CLI_NAME} /opt/${BB_CLI_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${BB_CLI_DIR_NAME}/bin
+    ${SMI_SUDO} cp ${HOME_PACKAGES_DIR}/${BB_CLI_FILE_NAME} ${SMI_OPT_DIR}/${BB_CLI_DIR_NAME}/bin/bb
+    ${SMI_SUDO} chmod +x ${SMI_OPT_DIR}/${BB_CLI_DIR_NAME}/bin/bb
+    makeOptLink ${SMI_OPT_DIR}/${BB_CLI_NAME} ${SMI_OPT_DIR}/${BB_CLI_DIR_NAME}
 }

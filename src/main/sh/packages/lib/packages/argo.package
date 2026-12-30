@@ -11,7 +11,7 @@ argo_download_func() {
 }
 
 argo_install_func() {
-    sudo mkdir -p /opt/${ARGOCLI_NAME}/bin
-    gzip -dc ${HOME_PACKAGES_DIR}/${ARGOCLI_GZ_FILE_NAME} | sudo tee /opt/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME} > /dev/null
-    sudo chmod +x /opt/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${ARGOCLI_NAME}/bin
+    gzip -dc ${HOME_PACKAGES_DIR}/${ARGOCLI_GZ_FILE_NAME} | ${SMI_SUDO} tee ${SMI_OPT_DIR}/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME} > /dev/null
+    ${SMI_SUDO} chmod +x ${SMI_OPT_DIR}/${ARGOCLI_NAME}/bin/${ARGOCLI_NAME}
 }

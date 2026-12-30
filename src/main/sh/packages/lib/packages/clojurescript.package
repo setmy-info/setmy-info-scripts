@@ -6,6 +6,6 @@ clojurescript_download_func() {
 }
 
 clojurescript_install_func() {
-    sudo mkdir -p /opt/${CLOJURE_SCRIPT_NAME}/lib
-    sudo cp -f ${HOME_PACKAGES_DIR}/cljs.jar /opt/${CLOJURE_SCRIPT_NAME}/lib
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${CLOJURE_SCRIPT_NAME}/lib
+    ${SMI_SUDO} cp -f ${HOME_PACKAGES_DIR}/cljs.jar ${SMI_OPT_DIR}/${CLOJURE_SCRIPT_NAME}/lib
 }

@@ -11,7 +11,7 @@ mise_download_func() {
 }
 
 mise_install_func() {
-    sudo mkdir -p /opt/${MISE_DIR_NAME}
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${MISE_TAR_GZ_FILE_NAME} -C /opt/${MISE_DIR_NAME} --strip-components=1
-    makeOptLink /opt/${MISE_NAME} /opt/${MISE_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${MISE_DIR_NAME}
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${MISE_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}/${MISE_DIR_NAME} --strip-components=1
+    makeOptLink ${SMI_OPT_DIR}/${MISE_NAME} ${SMI_OPT_DIR}/${MISE_DIR_NAME}
 }

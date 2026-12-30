@@ -13,6 +13,6 @@ julia_download_func() {
 }
 
 julia_install_func() {
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${JULIA_TAR_GZ_FILE_NAME} -C /opt
-    makeOptLink /opt/${JULIA_NAME} /opt/${JULIA_DIR_NAME}
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${JULIA_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${JULIA_NAME} ${SMI_OPT_DIR}/${JULIA_DIR_NAME}
 }

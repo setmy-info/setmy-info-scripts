@@ -12,9 +12,9 @@ openbao_download_func() {
 
 # The archive has no top level directory: it holds the bao binary next to the docs.
 openbao_install_func() {
-    sudo rm -rf /opt/${OPENBAO_NAME}-${OPENBAO_VERSION}
-    sudo mkdir -p /opt/${OPENBAO_NAME}-${OPENBAO_VERSION}/bin
-    sudo tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${OPENBAO_TAR_GZ_FILE_NAME} -C /opt/${OPENBAO_NAME}-${OPENBAO_VERSION}/bin ${OPENBAO_BIN_NAME}
-    sudo chmod +x /opt/${OPENBAO_NAME}-${OPENBAO_VERSION}/bin/${OPENBAO_BIN_NAME}
-    makeOptLink /opt/${OPENBAO_NAME} /opt/${OPENBAO_NAME}-${OPENBAO_VERSION}
+    ${SMI_SUDO} rm -rf ${SMI_OPT_DIR}/${OPENBAO_NAME}-${OPENBAO_VERSION}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${OPENBAO_NAME}-${OPENBAO_VERSION}/bin
+    ${SMI_SUDO} tar --overwrite -xvzf ${HOME_PACKAGES_DIR}/${OPENBAO_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}/${OPENBAO_NAME}-${OPENBAO_VERSION}/bin ${OPENBAO_BIN_NAME}
+    ${SMI_SUDO} chmod +x ${SMI_OPT_DIR}/${OPENBAO_NAME}-${OPENBAO_VERSION}/bin/${OPENBAO_BIN_NAME}
+    makeOptLink ${SMI_OPT_DIR}/${OPENBAO_NAME} ${SMI_OPT_DIR}/${OPENBAO_NAME}-${OPENBAO_VERSION}
 }

@@ -11,8 +11,8 @@ bazel_download_func() {
 }
 
 bazel_install_func() {
-    sudo mkdir -p /opt/${BAZEL_DIR_NAME}/bin
-    sudo cp ${HOME_PACKAGES_DIR}/${BAZEL_COMMAND_FILE_NAME} /opt/${BAZEL_DIR_NAME}/bin/${BAZEL_NAME}
-    sudo chmod oag+x /opt/${BAZEL_DIR_NAME}/bin/${BAZEL_NAME}
-    makeOptLink /opt/${BAZEL_NAME} /opt/${BAZEL_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${BAZEL_DIR_NAME}/bin
+    ${SMI_SUDO} cp ${HOME_PACKAGES_DIR}/${BAZEL_COMMAND_FILE_NAME} ${SMI_OPT_DIR}/${BAZEL_DIR_NAME}/bin/${BAZEL_NAME}
+    ${SMI_SUDO} chmod oag+x ${SMI_OPT_DIR}/${BAZEL_DIR_NAME}/bin/${BAZEL_NAME}
+    makeOptLink ${SMI_OPT_DIR}/${BAZEL_NAME} ${SMI_OPT_DIR}/${BAZEL_DIR_NAME}
 }

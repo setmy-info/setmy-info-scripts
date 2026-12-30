@@ -13,6 +13,6 @@ flowable_download_func() {
 }
 
 flowable_install_func() {
-    sudo unzip -o ${HOME_PACKAGES_DIR}/${FLOWABLE_ZIP_FILE_NAME} -d /opt/${FLOWABLE_DIR_NAME}
-    makeOptLink /opt/${FLOWABLE_NAME} /opt/${FLOWABLE_DIR_NAME}
+    ${SMI_SUDO} unzip -o ${HOME_PACKAGES_DIR}/${FLOWABLE_ZIP_FILE_NAME} -d ${SMI_OPT_DIR}/${FLOWABLE_DIR_NAME}
+    makeOptLink ${SMI_OPT_DIR}/${FLOWABLE_NAME} ${SMI_OPT_DIR}/${FLOWABLE_DIR_NAME}
 }

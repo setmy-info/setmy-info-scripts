@@ -49,9 +49,11 @@ JOBS_DIR=/var/opt/${SMI_PROVIDER}/jobs
 mkdir -p "${JOBS_DIR}"
 chmod 1777 "${JOBS_DIR}"
 # The share of software installed in advance, mounted read-only into the job containers at
-# /opt/setmy.info/alternative, so on SELinux it needs the container_ro_file_t type.
+# /opt/setmy.info/alternative, so on SELinux it needs the container_ro_file_t type. Its opt directory is
+# where SMI_OPT_DIR=/var/opt/setmy.info/software/opt smi-install-package installs.
 SOFTWARE_DIR=/var/opt/${SMI_PROVIDER}/software
-mkdir -p "${SOFTWARE_DIR}"
+mkdir -p "${SOFTWARE_DIR}/opt"
+chmod 0755 "${SOFTWARE_DIR}" "${SOFTWARE_DIR}/opt"
 # EL policies make /var/opt an equivalent of /opt and refuse a rule of /var/opt, so the /opt one is
 # tried after it; that one labels /var/opt/setmy.info/jobs as well.
 if command -v semanage >/dev/null 2>&1; then

@@ -16,8 +16,8 @@ vscode_download_func() {
 }
 
 vscode_install_func() {
-    sudo rm -rf /opt/${VSCODE_DIR_NAME}
-    sudo mkdir -p /opt/${VSCODE_DIR_NAME}
-    sudo tar -xzf ${HOME_PACKAGES_DIR}/${VSCODE_TAR_GZ_FILE_NAME} -C /opt/${VSCODE_DIR_NAME} --strip-components=1
-    makeOptLink /opt/${VSCODE_NAME} /opt/${VSCODE_DIR_NAME}
+    ${SMI_SUDO} rm -rf ${SMI_OPT_DIR}/${VSCODE_DIR_NAME}
+    ${SMI_SUDO} mkdir -p ${SMI_OPT_DIR}/${VSCODE_DIR_NAME}
+    ${SMI_SUDO} tar -xzf ${HOME_PACKAGES_DIR}/${VSCODE_TAR_GZ_FILE_NAME} -C ${SMI_OPT_DIR}/${VSCODE_DIR_NAME} --strip-components=1
+    makeOptLink ${SMI_OPT_DIR}/${VSCODE_NAME} ${SMI_OPT_DIR}/${VSCODE_DIR_NAME}
 }

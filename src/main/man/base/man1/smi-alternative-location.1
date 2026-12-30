@@ -15,15 +15,42 @@ The share mirrors \fB/opt\fR one level down: \fB/opt/setmy.info/alternative/opt/
 .BR smi-alternative-activate (1)
 links each entry of that \fBopt\fR directory into \fB/opt\fR.
 On the server the share is typically exported from \fB/var/opt/setmy.info/software\fR.
+.SH PREPARING THE SHARE
+.PP
+\fBsmi-install-package\fR(1) with \fBSMI_OPT_DIR\fR set to the \fBopt\fR directory of the share installs
+into it, from the archives \fBsmi-download-package\fR(1) downloaded, with relative links such as
+\fBmaven -> apache-maven-3.10.3\fR that resolve inside the share. Only packages unpacked from an archive can
+go there; \fBsmi-install-package\fR(1) lists them.
+.PP
+An upgrade is the same command with the new version of the package: it is unpacked beside the old one and the
+link moves to it. Containers started afterwards get the new version.
 .SH ENVIRONMENT
 .TP
 .B SMI_ALTERNATIVE_DIR
 Another mount point instead of the default.
 .SH EXAMPLES
 .PP
+What the share holds:
 .IP
 .nf
-ls "$(smi-alternative-location)/opt"
+ls -l "$(smi-alternative-location)/opt"
+.fi
+.PP
+Fill the share on the server with Maven, CMake and Gradle, through sudo as for \fB/opt\fR:
+.IP
+.nf
+smi-download-package mvn cmake gradle
+SMI_OPT_DIR=/var/opt/setmy.info/software/opt smi-install-package mvn cmake gradle
+.fi
+.PP
+Into a directory of the user, without sudo, and try what a container would get, without a container and
+without touching \fB/opt\fR:
+.IP
+.nf
+SMI_OPT_DIR=$HOME/software/opt SMI_SUDO= smi-install-package mvn cmake gradle
+mkdir -p "$HOME/opt-test"
+SMI_ALTERNATIVE_DIR=$HOME/software SMI_ALTERNATIVE_OPT_TARGET=$HOME/opt-test smi-alternative-activate
+"$HOME/opt-test/maven/bin/mvn" -v
 .fi
 .SH AUTHOR
 .PP

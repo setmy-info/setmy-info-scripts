@@ -11,6 +11,6 @@ grails_download_func() {
 }
 
 grails_install_func() {
-    sudo unzip -o ${HOME_PACKAGES_DIR}/${GRAILS_ZIP_FILE_NAME} -d /opt
-    makeOptLink /opt/${GRAILS_NAME} /opt/${GRAILS_DIR_NAME}
+    ${SMI_SUDO} unzip -o ${HOME_PACKAGES_DIR}/${GRAILS_ZIP_FILE_NAME} -d ${SMI_OPT_DIR}
+    makeOptLink ${SMI_OPT_DIR}/${GRAILS_NAME} ${SMI_OPT_DIR}/${GRAILS_DIR_NAME}
 }

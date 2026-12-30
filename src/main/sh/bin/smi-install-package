@@ -4,6 +4,6 @@
 . $(smi-include commons.sh)
 . $(smi-include packages.sh)
 
-installPackages ${*}
+installPackages ${*} || exit 1
 
 exit 0

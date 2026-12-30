@@ -14,6 +14,15 @@ A \fB-\fR in a package name is \fB_\fR in the names of its functions, because sh
 has \fBopensearch_dashboard_install_func\fR.
 The package archives are read from the packages download directory (see \fBsmi-home-packages-location\fR(1)),
 which defaults to \fB~/.setmy.info/packages\fR and can be overridden via \fBSMI_HOME_PACKAGES_DIR\fR.
+.SH INSTALL LOCATION
+.PP
+A package is installed where its \fB.package\fR file puts it, as root with \fBsudo\fR, most into
+\fB/opt\fR with a link of the name its profile uses: Maven into \fB/opt/apache-maven-3.10.3\fR with the link
+\fB/opt/maven\fR. There is no setting for another directory.
+.PP
+Software for another location, such as a share that containers mount, is unpacked there by hand from the
+archive this command would use; \fBsmi-alternative-location\fR(1) shows how, and
+\fBsmi-alternative-activate\fR(1) links such a share into \fB/opt\fR, where the profiles find it.
 .SH PYTHON OPT LINKS
 .PP
 A Python install puts the interpreter in a fully versioned directory,
@@ -171,5 +180,7 @@ Report smi-install-package bugs to \fIinfo@setmy.info\fR
 .BR smi-download-package (1),
 .BR smi-build-package (1),
 .BR smi-packages-location (1),
-.BR smi-home-packages-location (1)
+.BR smi-home-packages-location (1),
+.BR smi-alternative-location (1),
+.BR smi-alternative-activate (1)
 

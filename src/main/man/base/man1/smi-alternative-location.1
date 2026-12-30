@@ -15,15 +15,93 @@ The share mirrors \fB/opt\fR one level down: \fB/opt/setmy.info/alternative/opt/
 .BR smi-alternative-activate (1)
 links each entry of that \fBopt\fR directory into \fB/opt\fR.
 On the server the share is typically exported from \fB/var/opt/setmy.info/software\fR.
+.SH PREPARING THE SHARE
+.PP
+\fBsmi-install-package\fR(1) installs into \fB/opt\fR only, so the share is filled by hand, from the
+archives \fBsmi-download-package\fR(1) downloads into \fB$(smi-home-packages-location)\fR. Each package
+is unpacked into the \fBopt\fR directory of the share the way its \fB.package\fR file unpacks it into
+\fB/opt\fR, and given the same link name:
+.IP 1. 4
+Download the archives as usual: \fBsmi-download-package mvn jdk node\fR.
+.IP 2. 4
+Unpack each into \fISHARE\fB/opt\fR, where \fISHARE\fR is the directory that is exported, typically
+\fB/var/opt/setmy.info/software\fR, or mounted, \fB$(smi-alternative-location)\fR.
+The archive and directory names are in the \fB.package\fR file, in \fB$(smi-packages-location)\fR.
+.IP 3. 4
+Make the link the profile uses, \fBmaven\fR, \fBjdk\fR, \fBnode\fR, as a \fIrelative\fR link:
+\fBmaven -> apache-maven-3.10.3\fR. An absolute link, \fB/opt/apache-maven-3.10.3\fR, would resolve to
+the image's \fB/opt\fR, not to the share.
+.IP 4. 4
+Let every user read it: \fBchmod -R go+rX\fR. An archive keeps the owner ids it was made with, which other
+hosts and containers see as strangers; \fBchown -R root:root\fR when the share is prepared as root.
+.PP
+An upgrade is the same: unpack the new version beside the old one and move the link to it. A container
+started afterwards gets the new version; remove the old directory when no running container uses it.
+.PP
+Only software that does not depend on where it is installed can be put in the share this way: the
+archives of JDKs, Maven, Gradle, Groovy, Node, Go, CMake, Ninja and their kind. Software built from source,
+the \fBpython\fR versions, \fBerlang\fR and \fBelixir\fR, keeps its install path built in, and works from
+the share only when it was built and installed at the path the share is used at.
+.PP
+How the share is used, and what wins over what in \fB/opt\fR, is in \fBsmi-alternative-activate\fR(1).
 .SH ENVIRONMENT
 .TP
 .B SMI_ALTERNATIVE_DIR
 Another mount point instead of the default.
 .SH EXAMPLES
 .PP
+What the share holds:
 .IP
 .nf
-ls "$(smi-alternative-location)/opt"
+ls -l "$(smi-alternative-location)/opt"
+.fi
+.PP
+Prepare a share on the NFS server with Maven, a JDK and Node, as root:
+.IP
+.nf
+SHARE=/var/opt/setmy.info/software
+PKG=$(smi-home-packages-location)
+smi-download-package mvn jdk node
+sudo mkdir -p "${SHARE}/opt"
+sudo tar -xzf "${PKG}/apache-maven-3.10.3-bin.tar.gz" -C "${SHARE}/opt"
+sudo ln -sfn apache-maven-3.10.3 "${SHARE}/opt/maven"
+sudo tar -xzf "${PKG}/openjdk-27.0.1.1_linux-x64_bin.tar.gz" -C "${SHARE}/opt"
+sudo ln -sfn jdk-27.0.1.1 "${SHARE}/opt/jdk"
+sudo tar -xJf "${PKG}/node-v26.15.1-linux-x64.tar.xz" -C "${SHARE}/opt"
+sudo ln -sfn node-v26.15.1-linux-x64 "${SHARE}/opt/node"
+sudo chown -R root:root "${SHARE}/opt"
+sudo chmod -R go+rX "${SHARE}/opt"
+.fi
+.PP
+The same without root, into a directory of the user, for a test:
+.IP
+.nf
+SHARE=$HOME/software
+mkdir -p "${SHARE}/opt"
+tar -xzf "$(smi-home-packages-location)/apache-maven-3.10.3-bin.tar.gz" -C "${SHARE}/opt"
+ln -sfn apache-maven-3.10.3 "${SHARE}/opt/maven"
+.fi
+.PP
+Try what a container would get, without a container and without touching \fB/opt\fR:
+.IP
+.nf
+mkdir -p "$HOME/opt-test"
+SMI_ALTERNATIVE_DIR=$HOME/software SMI_ALTERNATIVE_OPT_TARGET=$HOME/opt-test smi-alternative-activate
+"$HOME/opt-test/maven/bin/mvn" -v
+.fi
+.PP
+Use the share on this host itself, which replaces the links \fB/opt/maven\fR and the like:
+.IP
+.nf
+sudo SMI_ALTERNATIVE_DIR=$HOME/software smi-alternative-activate
+mvn -v
+.fi
+.PP
+Upgrade Maven in the share:
+.IP
+.nf
+sudo tar -xzf "${PKG}/apache-maven-3.10.4-bin.tar.gz" -C "${SHARE}/opt"
+sudo ln -sfn apache-maven-3.10.4 "${SHARE}/opt/maven"
 .fi
 .SH AUTHOR
 .PP
@@ -35,5 +113,7 @@ Report smi-alternative-location bugs to \fIinfo@setmy.info\fR
 .SH "SEE ALSO"
 .PP
 .BR smi-alternative-activate (1),
+.BR smi-download-package (1),
+.BR smi-install-package (1),
 .BR smi-docker-command (1),
 .BR smi-location (1)

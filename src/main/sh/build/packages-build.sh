@@ -1,7 +1,7 @@
 #!/bin/sh
 
 export PATH=/opt/cmake/bin:$PATH
-export PROJECT_VERSION="0.186.0"
+export PROJECT_VERSION="0.187.0"
 
 make --version
 g++ --version

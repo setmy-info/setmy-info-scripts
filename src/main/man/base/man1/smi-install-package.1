@@ -32,6 +32,8 @@ installer, or writing host files (\fBcamundam\fR, \fBforgejo\fR), install into \
 \fBSMI_OPT_DIR\fR set, every package of the command is checked first: when one can not be installed there,
 nothing is installed and the command exits with 1. So does a relative \fBSMI_OPT_DIR\fR, and one that is not
 writable with \fBSMI_SUDO\fR empty.
+.PP
+\fBsmi-alternative-activate\fR(1) links such a share into \fB/opt\fR, where the profiles find it.
 .SH PYTHON OPT LINKS
 .PP
 A Python install puts the interpreter in a fully versioned directory,
@@ -235,5 +237,7 @@ Report smi-install-package bugs to \fIinfo@setmy.info\fR
 .BR smi-download-package (1),
 .BR smi-build-package (1),
 .BR smi-packages-location (1),
-.BR smi-home-packages-location (1)
+.BR smi-home-packages-location (1),
+.BR smi-alternative-location (1),
+.BR smi-alternative-activate (1)
 

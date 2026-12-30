@@ -24,6 +24,14 @@ go there; \fBsmi-install-package\fR(1) lists them.
 .PP
 An upgrade is the same command with the new version of the package: it is unpacked beside the old one and the
 link moves to it. Containers started afterwards get the new version.
+.PP
+Archives keep the owner ids they were packed with, which other hosts and containers see as strangers;
+\fBchown -R root:root\fR and \fBchmod -R go+rX\fR the share when that matters.
+.PP
+Software built from source, the \fBpython\fR versions, \fBerlang\fR and \fBelixir\fR, keeps its install path
+built in and is installed into \fB/opt\fR only.
+.PP
+How the share is used, and what wins over what in \fB/opt\fR, is in \fBsmi-alternative-activate\fR(1).
 .SH ENVIRONMENT
 .TP
 .B SMI_ALTERNATIVE_DIR
@@ -52,6 +60,13 @@ mkdir -p "$HOME/opt-test"
 SMI_ALTERNATIVE_DIR=$HOME/software SMI_ALTERNATIVE_OPT_TARGET=$HOME/opt-test smi-alternative-activate
 "$HOME/opt-test/maven/bin/mvn" -v
 .fi
+.PP
+Use the share on this host itself, which replaces the links \fB/opt/maven\fR and the like:
+.IP
+.nf
+sudo SMI_ALTERNATIVE_DIR=$HOME/software smi-alternative-activate
+mvn -v
+.fi
 .SH AUTHOR
 .PP
 Command written by Imre Tabur.
@@ -62,5 +77,7 @@ Report smi-alternative-location bugs to \fIinfo@setmy.info\fR
 .SH "SEE ALSO"
 .PP
 .BR smi-alternative-activate (1),
+.BR smi-download-package (1),
+.BR smi-install-package (1),
 .BR smi-docker-command (1),
 .BR smi-location (1)

@@ -51,7 +51,16 @@ The following package names are registered:
 \fBselenium\fP, \fBsolr\fP, \fBsqlitejdbc\fP, \fBtelegram\fP,
 \fBthunderbird\fP, \fBtomcat\fP, \fBtorbrowser\fP, \fBzeebe\fP, \fBzookeeper\fP
 .PP
-Three of them report something other than one binary download URL.
+Four of them report something other than one binary download URL.
+.TP
+.B elixir
+reads \fBreleases/latest\fR of the GitHub API, the release labelled Latest, so
+neither a pre-release such as \fBv1.21.0\-rc.0\fR nor the moving tag
+\fBv1.21\-latest\fR is reported. One release carries a zip per Erlang/OTP
+version it supports, \fBelixir\-otp\-27.zip\fR to \fBelixir\-otp\-29.zip\fR for
+1.20.5, and the newest OTP of the release is the one printed. The package builds
+from the git tag \fBv\fIversion\fR and not from that zip, so the version in the
+URL is what it needs, as with \fBfreenginx\fR.
 .TP
 .B freenginx
 has no binary release. The download page carries a mainline table and a stable

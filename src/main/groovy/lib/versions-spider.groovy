@@ -1519,28 +1519,36 @@ class InnosetupDriverExecute extends DriverExecuteBase implements DriverExecute,
     }
 }
 
-class ElixirDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url, Search {
+class ElixirDriverExecute extends DriverExecuteBase implements DriverExecute, Name, Url {
     @Override
     void execute(WebDriver driver) {
-        driver.get(getUrl())
-        def last = sortAndLast(getHrefs(driver).findAll(getSearcher()))
-        def version = last.split("elixir-lang/elixir/releases/tag/v")[1]
-        println "https://github.com/elixir-lang/elixir/releases/download/v${version}/elixir-otp-27.zip"
-    }
-
-    Closure<Boolean> getSearcher() {
-        return { href ->
-            // https://github.com/elixir-lang/elixir/releases/tag/v1.19.5
-            href = href.toLowerCase()
-            // Only releases vX.Y.Z: neither -rc tags nor moving tags such as v1.21-latest.
-            if (!(href ==~ /.*\/elixir-lang\/elixir\/releases\/tag\/v[0-9]+\.[0-9]+\.[0-9]+/)) return false
-            return true
+        // https://github.com/elixir-lang/elixir/releases/download/v1.20.5/elixir-otp-29.zip
+        //
+        // releases/latest of the API is the release labelled Latest, so neither a pre-release such
+        // as v1.21.0-rc.0 nor the moving tag v1.21-latest is reported, which the release page did
+        // and which the rule filtered out by the shape of the tag until now. The page is read as
+        // JSON and not with the driver, as the gh, glab, lean and elan rules do it, because the
+        // assets of a release are loaded by JS and are not in the static DOM.
+        def json = new groovy.json.JsonSlurper().parseText(new URL(getUrl()).text)
+        // One release carries a zip per Erlang/OTP version it supports, elixir-otp-27.zip,
+        // elixir-otp-28.zip and elixir-otp-29.zip for 1.20.5, and the newest OTP is the one to
+        // report. The number was written into this rule and named OTP 27 whatever the release
+        // held, so it reported the oldest build of the release and would report a file that is
+        // gone as soon as a release drops OTP 27.
+        def assets = json.assets
+            .findAll { it.name ==~ /elixir-otp-[0-9]+\.zip/ }
+            .collect { it.browser_download_url }
+        if (!assets) {
+            throw new RuntimeException("No elixir-otp-NN.zip found in the latest elixir release")
         }
+        // Version segments as numbers, so that OTP 29 wins over OTP 9 and 1.20.5 over 1.9.5, which
+        // the alphabetical sort of the earlier rule got wrong.
+        println sortByVersionAndLast(assets)
     }
 
     @Override
     String getUrl() {
-        return "https://github.com/elixir-lang/elixir/releases"
+        return "https://api.github.com/repos/elixir-lang/elixir/releases/latest"
     }
 
     @Override

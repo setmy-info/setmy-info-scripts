@@ -1,0 +1,28 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -eu
+
+. $(smi-include ai-agents.sh)
+
+AGENT_TYPE=${1:-claude}
+
+if [ $# -gt 1 ]; then
+    echo "Usage: $(basename ${0}) [agent]" >&2
+    exit 1
+fi
+
+requireAgent "${AGENT_TYPE}"
+requireAgentFunction "${AGENT_TYPE}" LoginCheck
+
+# OK and NOK both go to stdout, so one read of stdout is the answer either way, and the status says
+# which kind of NOK it is. The reason is on stderr.
+if "${AGENT_TYPE}LoginCheck"; then
+    echo "OK"
+    exit 0
+else
+    AGENT_LOGIN_STATUS=${?}
+    echo "NOK"
+    exit ${AGENT_LOGIN_STATUS}
+fi

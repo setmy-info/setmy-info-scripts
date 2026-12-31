@@ -1,0 +1,35 @@
+#!/bin/sh
+
+# Copyright (C) 2026 Imre Tabur <imre.tabur@mail.ee>
+
+set -eu
+
+. $(smi-include ai-agents.sh)
+
+AGENT_TYPE=${1:-claude}
+
+if [ $# -gt 1 ]; then
+    echo "Usage: $(basename ${0}) [agent]" >&2
+    exit 1
+fi
+
+requireAgent "${AGENT_TYPE}"
+requireAgentFunction "${AGENT_TYPE}" Token
+
+if ! AGENT_TOKEN_VALUE=$("${AGENT_TYPE}Token") || [ -z "${AGENT_TOKEN_VALUE}" ]; then
+    exit 2
+fi
+
+# A token that has already run out is still printed, the caller having asked for it, but the warning
+# says so: whatever is handed the token cannot refresh it, only the agent itself can.
+if command -v "${AGENT_TYPE}TokenExpiry" > /dev/null 2>&1; then
+    AGENT_TOKEN_EXPIRY=$("${AGENT_TYPE}TokenExpiry" 2>/dev/null) || AGENT_TOKEN_EXPIRY=
+    if [ -n "${AGENT_TOKEN_EXPIRY}" ]; then
+        AGENT_TOKEN_SECONDS=$(( AGENT_TOKEN_EXPIRY - $(date -u +%s) ))
+        if [ ${AGENT_TOKEN_SECONDS} -le 0 ]; then
+            echo "WARNING: the token ran out $(( -AGENT_TOKEN_SECONDS )) seconds ago; run ${AGENT_TYPE} once to refresh it" >&2
+        fi
+    fi
+fi
+
+printf '%s\n' "${AGENT_TOKEN_VALUE}"

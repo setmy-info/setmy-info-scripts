@@ -1,0 +1,118 @@
+.TH smi-agent-login-check "1" "December 2026" "SMI Toolset" "SMI AI Command"
+.SH NAME
+smi-agent-login-check \- say whether an agent CLI is logged in, OK or NOK
+.SH SYNOPSIS
+.B smi-agent-login-check
+.RI [ AGENT ]
+.SH DESCRIPTION
+.PP
+Prints \fBOK\fR or \fBNOK\fR on standard output and exits with a status that says which, so that a
+script can read either one. \fBOK\fR means the agent CLI of this user is logged in and
+\fBsmi-agent-token\fR(1) has a token to hand out; \fBNOK\fR means a login is needed, or the CLI is
+not installed, or it did not answer.
+.PP
+.I AGENT
+is the agent name, \fBclaude\fR by default, the same names \fBsmi-agent-cli\fR(1) takes:
+\fBclaude\fR, \fBcursor\fR, \fBagy\fR, \fBcodex\fR, \fBcodewhale\fR and \fBopencode\fR. An agent that
+cannot answer exits 1 with \fBERROR: \fIAGENT\fB has no LoginCheck support\fR, and an unknown name
+with \fBERROR: unknown agent\fR.
+.PP
+The reason for a \fBNOK\fR is on standard error, so standard output carries the one word alone. No
+token is printed by this command, whatever the answer.
+.PP
+\fBOK\fR says the CLI holds a login, not that any particular request will succeed: a rate limit, a
+revoked session or a plan change is the answer of the service, not of this command.
+.SH AGENTS
+.PP
+Each CLI is asked the way it can answer.
+.TP
+.B claude
+\fBclaude auth status \-\-json\fR and its \fBloggedIn\fR field. The command exits 0 whether or not
+there is a login, so its own status says nothing and the field is read instead.
+.TP
+.B cursor
+\fBcursor\-agent status \-\-format json\fR and its \fBisAuthenticated\fR field, for the same reason.
+.TP
+.B agy
+\fBagy login \-\-status\fR, which checks the active authentication mode (OS keyring or
+\fI~/.gemini/antigravity\-cli/antigravity\-oauth\-token\fR, \fBGEMINI_API_KEY\fR when
+\fIsettings.json\fR sets \fB"modelProvider": "gemini"\fR, or \fBAGY_ADC_AUTH=true\fR), validates
+credential format and expiry, and exits 0 when signed in or 1 otherwise.
+.TP
+.B codex
+\fBcodex login status\fR, which unlike the others says it in its own exit status, so nothing is
+parsed.
+.TP
+.B codewhale
+Whether \fBDEEPSEEK_API_KEY\fR is set or its credentials file exists.
+.TP
+.B opencode
+Whether its credentials file exists.
+.SH "HOW FAR THIS IS VERIFIED"
+.PP
+\fBclaude\fR, \fBcursor\fR and \fBagy\fR were checked against the installed CLIs of a logged in
+machine, and \fBcodex\fR against a logged out one, where \fBcodex login status\fR prints
+\fBNot logged in\fR and exits 1. What a logged out \fBcursor\-agent status\fR answers was not seen.
+\fBcodewhale\fR and \fBopencode\fR are not installed on that machine and neither was read from a
+running CLI: both are written from documentation and are the ones to check first.
+.SH EXIT STATUS
+.TP
+.B 0
+.BR OK .
+Logged in.
+.TP
+.B 1
+Wrong number of arguments, an unknown agent, or an agent that cannot answer. Nothing is printed on
+standard output.
+.TP
+.B 2
+.BR NOK .
+A login is needed:
+.B claude auth login
+.TP
+.B 3
+.BR NOK .
+The CLI is not installed:
+.B smi-install-package claude
+.TP
+.B 4
+.BR NOK .
+The CLI answered nothing, or an answer without the field.
+.SH EXAMPLES
+.PP
+The word and the status:
+.PP
+.nf
+.RS
+$ smi\-agent\-login\-check
+OK
+$ echo $?
+0
+.RE
+.fi
+.PP
+As a gate before the token is taken and passed on, the word thrown away and the status used:
+.PP
+.nf
+.RS
+if smi\-agent\-login\-check > /dev/null; then
+    CLAUDE_TOKEN="$(smi\-agent\-token)"
+else
+    echo "Log in first: claude auth login" >&2
+    exit 1
+fi
+.RE
+.fi
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-agent-token (1),
+.BR smi-agent (1),
+.BR smi-agent-cli (1),
+.BR ai (1)

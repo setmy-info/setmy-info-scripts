@@ -1,0 +1,162 @@
+.TH smi-agent-token "1" "December 2026" "SMI Toolset" "SMI AI Command"
+.SH NAME
+smi-agent-token \- print the token of the agent session this user has now
+.SH SYNOPSIS
+.B smi-agent-token
+.RI [ AGENT ]
+.SH DESCRIPTION
+.PP
+Prints the access token of the agent session of this user on standard output, on one line and
+nothing else, so that it can be read into a variable and passed on to something that runs elsewhere:
+a remote
+.BR argo (1)
+workflow step, a container, a build job.
+.PP
+.I AGENT
+is the agent name, \fBclaude\fR by default, the same names \fBsmi-agent-cli\fR(1) takes:
+\fBclaude\fR, \fBcursor\fR, \fBagy\fR, \fBcodex\fR, \fBcodewhale\fR and \fBopencode\fR. An agent that
+keeps no token this command can read exits 1 with \fBERROR: \fIAGENT\fB has no Token support\fR.
+.PP
+Ask \fBsmi-agent-login-check\fR(1) first. This command reads what the login left behind and says
+nothing about whether a login is needed.
+.PP
+Every file named below is read and never written. Except for \fBagy\fR (which rejects a bare
+\fBaccess_token\fR and therefore emits its complete credential JSON, including
+\fBrefresh_token\fR), no refresh token is printed.
+.SH AGENTS
+.TP
+.B claude
+.B accessToken
+of
+.B claudeAiOauth
+in
+.IR "$CLAUDE_CONFIG_DIR/.credentials.json" ,
+.I ~/.claude/.credentials.json
+when \fBCLAUDE_CONFIG_DIR\fR is unset.
+.TP
+.B cursor
+.B accessToken
+of
+.IR "$XDG_CONFIG_HOME/cursor/auth.json" ,
+.I ~/.config/cursor/auth.json
+when \fBXDG_CONFIG_HOME\fR is unset. The CLI also takes \fBCURSOR_API_KEY\fR or \fB\-\-api-key\fR;
+that key is not a session and is not read here.
+.TP
+.B agy
+Prints \fBGEMINI_API_KEY\fR when \fI~/.gemini/antigravity\-cli/settings.json\fR sets
+\fB"modelProvider": "gemini"\fR; otherwise prints the complete JSON of
+.I ~/.gemini/antigravity-cli/antigravity-oauth-token
+on one line (including \fBtoken.refresh_token\fR, \fBtoken.expiry\fR, \fBauth_method\fR and
+\fBid_token\fR), because \fBagy\fR has no flag or environment variable that accepts a bare
+\fBaccess_token\fR and rejects partial credential files. Mount that JSON at
+.I ~/.gemini/antigravity-cli/antigravity-oauth-token
+with mode \fB0600\fR on the remote host. If \fBAGY_ADC_AUTH=true\fR is set, exits 2 because Google
+Cloud ADC (\fBGOOGLE_APPLICATION_CREDENTIALS\fR) should be passed directly. On desktop systems
+that store credentials in the OS keyring rather than the file, this file may not exist.
+.TP
+.B codex
+.B access_token
+of
+.IR "$CODEX_HOME/auth.json" ,
+.I ~/.codex/auth.json
+when \fBCODEX_HOME\fR is unset, and its
+.B OPENAI_API_KEY
+when there is no access token, an API key login writing that and no tokens.
+.TP
+.B codewhale
+.BR DEEPSEEK_API_KEY ,
+and the
+.B apiKey
+of
+.I ~/.codewhale/auth.json
+when it is unset.
+.TP
+.B opencode
+the first
+.B key
+or
+.B access
+of
+.IR "$XDG_DATA_HOME/opencode/auth.json" ,
+.I ~/.local/share/opencode/auth.json
+when \fBXDG_DATA_HOME\fR is unset. That file holds one entry per provider, so the first key is the
+right one only while one provider is configured.
+.SH "HOW FAR THIS IS VERIFIED"
+.PP
+\fBclaude\fR, \fBcursor\fR and \fBagy\fR were checked against the real files of a logged in machine.
+For \fBagy\fR, \fBagy login \-\-status\fR was verified signed in, logged out, with invalid JSON,
+with a partial credential object, with an expired token, with \fBGEMINI_API_KEY\fR plus
+\fB"modelProvider": "gemini"\fR, and with \fBAGY_ADC_AUTH=true\fR. The \fBcursor\fR
+file held the same string under \fBaccessToken\fR and \fBrefreshToken\fR, so which of the two was
+read could not be told apart there. \fBcodex\fR, \fBcodewhale\fR and \fBopencode\fR had no
+credentials file to read on that machine: their file names and keys are written from documentation
+and are the ones to check first.
+.SH "THIS TOKEN IS SHORT LIVED"
+.PP
+The access token of a login lasts hours, not days: the CLI refreshes it with its refresh token
+whenever it runs, and a copy of a bare access token stops working when it runs out. Whatever is
+handed a bare access token cannot refresh it, only the agent itself can.
+.PP
+For a step that runs much later, or over and over, prefer a non\-interactive credential:
+.B claude setup-token
+for \fBclaude\fR, or for \fBagy\fR either \fBGEMINI_API_KEY\fR with
+\fB"modelProvider": "gemini"\fR in \fIsettings.json\fR or \fBAGY_ADC_AUTH=true\fR with Google Cloud
+ADC. Forwarding the full \fBagy\fR OAuth file transfers the \fBrefresh_token\fR as well, so treat
+it as a persistent account credential and store it in a restricted secret.
+.PP
+A token that has already run out is still printed, the caller having asked for it, with a warning on
+standard error saying how long ago. Run the agent once to have the CLI refresh it. \fBagy\fR checks
+\fBtoken.expiry\fR using GNU \fBdate \-d\fR with a BSD \fBdate \-j\fR fallback.
+.SH ENVIRONMENT
+.TP
+.B CLAUDE_CONFIG_DIR
+The configuration directory of the CLI, as the CLI itself reads it. Default
+.IR ~/.claude .
+.SH EXIT STATUS
+.TP
+.B 0
+The token was printed.
+.TP
+.B 1
+Wrong number of arguments, an unknown agent, or an agent that keeps no token.
+.TP
+.B 2
+No token: the credentials file is missing, or it holds no \fBaccessToken\fR. The file name is on
+standard error. Log in with
+.BR "claude auth login" .
+.SH EXAMPLES
+.PP
+Into a variable, checked first:
+.PP
+.nf
+.RS
+smi\-agent\-login\-check > /dev/null || exit 1
+CLAUDE_TOKEN="$(smi\-agent\-token)"
+export CLAUDE_TOKEN
+.RE
+.fi
+.PP
+Into a file a workflow step reads, readable by its owner alone:
+.PP
+.nf
+.RS
+( umask 077; smi\-agent\-token > "$(smi\-temp\-location)/claude.token" )
+.RE
+.fi
+.PP
+A token on a command line is visible to every user of the machine in \fBps\fR, and a workflow keeps
+its parameters, so prefer a variable, a file the step reads, or a secret of the cluster. Treat the
+token as the password it is: it is the login of this user.
+.SH AUTHOR
+.PP
+Command written by Imre Tabur.
+Documentation written by Imre Tabur.
+.SH "REPORTING BUGS"
+.PP
+Report bugs to \fIimre.tabur@mail.ee\fR
+.SH "SEE ALSO"
+.PP
+.BR smi-agent-login-check (1),
+.BR smi-agent (1),
+.BR smi-agent-cli (1),
+.BR ai (1)
